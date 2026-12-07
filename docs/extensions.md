@@ -26,7 +26,7 @@ Meta's FB and META extensions follow Horizon OS where it differs from the spec t
 seen on a headset; the layer's doc records the difference. Core OpenXR and ratified extensions
 follow the spec.
 
-Totals: 99 done, 1 partial, 147 no, 16 n/a; effort S 105, M 88, L 43, XL 8, platform 19.
+Totals: 101 done, 1 partial, 145 no, 16 n/a; effort S 105, M 88, L 43, XL 8, platform 19.
 
 ## KHR
 
@@ -161,9 +161,9 @@ Totals: 99 done, 1 partial, 147 no, 16 n/a; effort S 105, M 88, L 43, XL 8, plat
 
 | extension | status | effort | notes |
 |---|---|---|---|
-| `XR_BD_controller_interaction` | no | S | core in 1.1; interaction profiles only |
+| `XR_BD_controller_interaction` | done | S | core in 1.1; `bytedance/pico4_controller`, then `pico_neo3_controller`, `khr/simple_controller` and `pico_g3_controller` on the PICO 4 Ultra's controllers (`pico4_ultra`), in the order PICO's runtime gives them; docs/openxr.md "Actions" |
 | `XR_BD_future_progress` | no | S | on EXT_future |
-| `XR_BD_ultra_controller_interaction` | no | S | interaction profile only |
+| `XR_BD_ultra_controller_interaction` | done | S | `bytedance/pico_ultra_controller_bd` on the PICO 4 Ultra's controllers, before `pico4_controller`; PICO OS 5.15.4 does not offer it |
 | `XR_BD_body_tracking_auxiliary_metrics` | no | M | on BD_body_tracking |
 | `XR_BD_dynamic_object_keyboard` | no | M | on BD_dynamic_object_tracking |
 | `XR_BD_dynamic_object_mouse` | no | M | on BD_dynamic_object_tracking |

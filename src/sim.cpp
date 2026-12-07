@@ -303,17 +303,27 @@ struct SIM_InputInfo
 
 // A headset as Meta's runtime presents it: what apps read to tell the models apart, and the
 // eye buffer size it recommends
+// A controller's aim pose in its grip pose: the grip moved by position, then turned down about its x
+struct SIM_ControllerAim
+{
+    Vec3 position;
+    f32  down_degrees;
+};
+
 struct SIM_DevicePreset
 {
-    const char*    name;
-    const char*    system_name;
-    u8             headset_id[16];
-    SIM_Controller controller;
-    u32            view_width;
-    u32            view_height;
-    f32            refresh_rates[SIM_MAX_REFRESH_RATES];
-    u32            refresh_rates_count;
-    SIM_HandAim    hand_aim;
+    const char*       name;
+    const char*       system_name;
+    u32               vendor_id;
+    u8                headset_id[16];
+    SIM_Controller    controller;
+    u32               view_width;
+    u32               view_height;
+    f32               fov_degrees;
+    f32               refresh_rates[SIM_MAX_REFRESH_RATES];
+    u32               refresh_rates_count;
+    SIM_HandAim       hand_aim;
+    SIM_ControllerAim controller_aim;
 };
 
 // An engine plugin that needs the runtime to bend the spec, recognised by its library
@@ -343,17 +353,32 @@ static const SIM_HandAim sim_quest_hand_aim = {
     .hand_direction = { 0.283f, -0.355f, -0.891f },
 };
 
-// System names and XR_META_headset_id ids of Meta's PC runtime; OVRPlugin 207 knows each model
-// by its id (an unknown one is a Quest 2 to it). The field of view stays the config's (docs/config.md)
-static const SIM_DevicePreset sim_device_presets[] = {
-    { .name = "quest3",   .system_name = "Meta Quest 3",   .headset_id = { 0x64, 0x09, 0xe3, 0xb3, 0x50, 0x89, 0x4e, 0xd6, 0x86, 0x8e, 0xaa, 0xed, 0x82, 0xda, 0x36, 0x76 }, .controller = SIM_Controller::MetaTouchPlus, .view_width = 1680, .view_height = 1760, .refresh_rates = { 72.0f, 80.0f, 90.0f, 120.0f }, .refresh_rates_count = 4, .hand_aim = sim_quest_hand_aim },
-    { .name = "quest3s",  .system_name = "Meta Quest 3S",  .headset_id = { 0x8c, 0x2e, 0xc4, 0x47, 0xac, 0x73, 0x41, 0x9f, 0x90, 0x96, 0x36, 0xa7, 0x72, 0x33, 0x78, 0x62 }, .controller = SIM_Controller::MetaTouchPlus, .view_width = 1440, .view_height = 1584, .refresh_rates = { 72.0f, 80.0f, 90.0f, 120.0f }, .refresh_rates_count = 4, .hand_aim = sim_quest_hand_aim },
-    { .name = "quest2",   .system_name = "Oculus Quest2",  .headset_id = { 0x52, 0x50, 0x78, 0xa5, 0x5a, 0xab, 0x4d, 0xc9, 0xb8, 0x02, 0x1e, 0xbd, 0x6c, 0x7c, 0xff, 0xf4 }, .controller = SIM_Controller::OculusTouch,   .view_width = 1440, .view_height = 1584, .refresh_rates = { 72.0f, 80.0f, 90.0f, 120.0f }, .refresh_rates_count = 4, .hand_aim = sim_quest_hand_aim },
-    { .name = "questpro", .system_name = "Meta Quest Pro", .headset_id = { 0x99, 0x09, 0x86, 0xc7, 0x9b, 0xad, 0x47, 0x5f, 0x89, 0x83, 0xc1, 0xc7, 0xbd, 0x49, 0xad, 0x51 }, .controller = SIM_Controller::MetaTouchPro,  .view_width = 1800, .view_height = 1920, .refresh_rates = { 72.0f, 90.0f },                .refresh_rates_count = 2, .hand_aim = sim_quest_hand_aim },
-};
+// The grip turned 60 degrees down, where OVRPlugin's controller pose points, which Meta's samples
+// aim with
+static const SIM_ControllerAim sim_touch_aim = { .position = { 0.0f, 0.0f, -0.05f }, .down_degrees = 60.0f };
+
+// Where PICO's runtime puts a PICO 4 Ultra controller's aim, the same on both hands
+static const SIM_ControllerAim sim_pico_aim = { .position = { -0.001588f, -0.039172f, -0.032815f }, .down_degrees = 34.0f };
 
 // Meta's USB vendor id, which its runtime reports for every headset
 #define SIM_META_VENDOR_ID 0x2833u
+
+// PICO's runtime reports Monado's vendor id; its log names Monado's functions
+#define SIM_PICO_VENDOR_ID 42u
+
+// System names and XR_META_headset_id ids of Meta's PC runtime; OVRPlugin 207 knows each model
+// by its id (an unknown one is a Quest 2 to it). A Quest preset's field of view is one symmetric
+// angle standing in for the models' own (docs/config.md, Device presets). The PICO 4 Ultra is as
+// PICO's runtime presents it to an app on the headset, measured on a PICO 4 Ultra Enterprise
+// (PICO OS 5.15.4): its views are 0.907541 rad to every side, its controllers aim as an app
+// located the aim pose in the grip pose; its hands were not measured
+static const SIM_DevicePreset sim_device_presets[] = {
+    { .name = "quest3",     .system_name = "Meta Quest 3",                .vendor_id = SIM_META_VENDOR_ID, .headset_id = { 0x64, 0x09, 0xe3, 0xb3, 0x50, 0x89, 0x4e, 0xd6, 0x86, 0x8e, 0xaa, 0xed, 0x82, 0xda, 0x36, 0x76 }, .controller = SIM_Controller::MetaTouchPlus, .view_width = 1680, .view_height = 1760, .fov_degrees = 90.0f,       .refresh_rates = { 72.0f, 80.0f, 90.0f, 120.0f }, .refresh_rates_count = 4, .hand_aim = sim_quest_hand_aim, .controller_aim = sim_touch_aim },
+    { .name = "quest3s",    .system_name = "Meta Quest 3S",               .vendor_id = SIM_META_VENDOR_ID, .headset_id = { 0x8c, 0x2e, 0xc4, 0x47, 0xac, 0x73, 0x41, 0x9f, 0x90, 0x96, 0x36, 0xa7, 0x72, 0x33, 0x78, 0x62 }, .controller = SIM_Controller::MetaTouchPlus, .view_width = 1440, .view_height = 1584, .fov_degrees = 90.0f,       .refresh_rates = { 72.0f, 80.0f, 90.0f, 120.0f }, .refresh_rates_count = 4, .hand_aim = sim_quest_hand_aim, .controller_aim = sim_touch_aim },
+    { .name = "quest2",     .system_name = "Oculus Quest2",               .vendor_id = SIM_META_VENDOR_ID, .headset_id = { 0x52, 0x50, 0x78, 0xa5, 0x5a, 0xab, 0x4d, 0xc9, 0xb8, 0x02, 0x1e, 0xbd, 0x6c, 0x7c, 0xff, 0xf4 }, .controller = SIM_Controller::OculusTouch,   .view_width = 1440, .view_height = 1584, .fov_degrees = 90.0f,       .refresh_rates = { 72.0f, 80.0f, 90.0f, 120.0f }, .refresh_rates_count = 4, .hand_aim = sim_quest_hand_aim, .controller_aim = sim_touch_aim },
+    { .name = "questpro",   .system_name = "Meta Quest Pro",              .vendor_id = SIM_META_VENDOR_ID, .headset_id = { 0x99, 0x09, 0x86, 0xc7, 0x9b, 0xad, 0x47, 0x5f, 0x89, 0x83, 0xc1, 0xc7, 0xbd, 0x49, 0xad, 0x51 }, .controller = SIM_Controller::MetaTouchPro,  .view_width = 1800, .view_height = 1920, .fov_degrees = 90.0f,       .refresh_rates = { 72.0f, 90.0f },                .refresh_rates_count = 2, .hand_aim = sim_quest_hand_aim, .controller_aim = sim_touch_aim },
+    { .name = "pico4ultra", .system_name = "PICO 4 Ultra Enterprise HMD", .vendor_id = SIM_PICO_VENDOR_ID, .headset_id = {},                                                                                                .controller = SIM_Controller::Pico4Ultra,    .view_width = 1920, .view_height = 1920, .fov_degrees = 103.996536f, .refresh_rates = { 72.0f, 90.0f },                .refresh_rates_count = 2, .hand_aim = sim_quest_hand_aim, .controller_aim = sim_pico_aim },
+};
 
 // Meta's OVRPlugin (its Unity and Unreal SDKs) refuses runtimes it does not know as Meta's and
 // locates at time 0. MRUK's shared library discovers the room before the session runs, on
@@ -408,6 +433,9 @@ static const SIM_InputInfo sim_input_infos[(u32)SIM_Input::Count] = {
 #define SIM_TOUCH_INPUTS (SIM_INPUT_BIT(XClick) | SIM_INPUT_BIT(XTouch) | SIM_INPUT_BIT(YClick) | SIM_INPUT_BIT(YTouch) | SIM_INPUT_BIT(AClick) | SIM_INPUT_BIT(ATouch) | SIM_INPUT_BIT(BClick) | SIM_INPUT_BIT(BTouch) | SIM_INPUT_BIT(MenuClick) | SIM_INPUT_BIT(SystemClick) | SIM_INPUT_BIT(SqueezeValue) | SIM_INPUT_BIT(TriggerValue) | SIM_INPUT_BIT(TriggerTouch) | SIM_INPUT_BIT(Thumbstick) | SIM_INPUT_BIT(ThumbstickClick) | SIM_INPUT_BIT(ThumbstickTouch) | SIM_INPUT_BIT(ThumbrestTouch) | SIM_INPUT_BIT(TriggerProximity) | SIM_INPUT_BIT(ThumbProximity))
 static_assert((u32)SIM_Input::Count <= 32, "controller input masks are 32 bits");
 
+// Touch's buttons without its thumb rest and proximity sensors, as the PICO profiles bind them
+#define SIM_PICO_INPUTS (SIM_TOUCH_INPUTS & ~(SIM_INPUT_BIT(ThumbrestTouch) | SIM_INPUT_BIT(TriggerProximity) | SIM_INPUT_BIT(ThumbProximity)))
+
 // The interaction profiles bind these on one hand only (oxr.cpp's L and R paths)
 #define SIM_TOUCH_LEFT_ONLY  (SIM_INPUT_BIT(XClick) | SIM_INPUT_BIT(XTouch) | SIM_INPUT_BIT(YClick) | SIM_INPUT_BIT(YTouch) | SIM_INPUT_BIT(MenuClick))
 #define SIM_TOUCH_RIGHT_ONLY (SIM_INPUT_BIT(AClick) | SIM_INPUT_BIT(ATouch) | SIM_INPUT_BIT(BClick) | SIM_INPUT_BIT(BTouch) | SIM_INPUT_BIT(SystemClick))
@@ -423,6 +451,7 @@ const static struct
     { "khr_simple",      SIM_INPUT_BIT(SelectClick) | SIM_INPUT_BIT(MenuClick), 0, 0 },
     { "meta_touch_pro",  SIM_TOUCH_INPUTS | SIM_INPUT_BIT(TriggerCurl) | SIM_INPUT_BIT(TriggerSlide) | SIM_INPUT_BIT(ThumbrestForce) | SIM_INPUT_BIT(StylusForce), SIM_TOUCH_LEFT_ONLY, SIM_TOUCH_RIGHT_ONLY },
     { "meta_touch_plus", SIM_TOUCH_INPUTS | SIM_INPUT_BIT(TriggerCurl) | SIM_INPUT_BIT(TriggerSlide) | SIM_INPUT_BIT(TriggerForce), SIM_TOUCH_LEFT_ONLY, SIM_TOUCH_RIGHT_ONLY },
+    { "pico4_ultra",     SIM_PICO_INPUTS, SIM_TOUCH_LEFT_ONLY, SIM_TOUCH_RIGHT_ONLY },
 };
 
 static const char* const sim_drive_names[(u32)SIM_Drive::Count] = {
@@ -449,6 +478,7 @@ static const SIM_Input sim_slot_inputs[(u32)SIM_Controller::Count][2][(u32)SIM_S
         { SIM_Input::SelectClick, SIM_NO_INPUT, SIM_NO_INPUT, SIM_NO_INPUT, SIM_Input::MenuClick, SIM_NO_INPUT, SIM_NO_INPUT, SIM_NO_INPUT },
         { SIM_Input::SelectClick, SIM_NO_INPUT, SIM_NO_INPUT, SIM_NO_INPUT, SIM_Input::MenuClick, SIM_NO_INPUT, SIM_NO_INPUT, SIM_NO_INPUT },
     },
+    SIM_TOUCH_SLOTS,
     SIM_TOUCH_SLOTS,
     SIM_TOUCH_SLOTS,
 };
@@ -659,7 +689,7 @@ static b8 read_model_vec3 (const JsonValue& value, Vec3& out)
     return json_length(value) == 3 && json_as_float(json_at(value, 0), out.x) && json_as_float(json_at(value, 1), out.y) && json_as_float(json_at(value, 2), out.z);
 }
 
-// Whether the part belongs to the controller (any for null) in the hand
+// Whether the part or node belongs to the controller (any for null) in the hand
 static b8 device_part_wanted (const JsonValue& part, const char* controller, b8 left)
 {
     char hand[8] = {};
@@ -826,7 +856,8 @@ static b8 load_device_model (const char* device, const char* controller, b8 left
     }
     for (u32 n = 0; n < json_length(nodes); n++)
     {
-        if (!read_device_node(json_at(nodes, n), left, model))
+        const JsonValue node = json_at(nodes, n);
+        if (device_part_wanted(node, controller, left) && !read_device_node(node, left, model))
         {
             return false;
         }
@@ -3227,7 +3258,6 @@ void sim_default_config (SIM_Config& config)
     config.refresh_rate_hz   = 90.0f;
     config.display_period_ns = 11111111;
     sim_apply_device(config, "quest3");
-    config.fov_degrees = 90.0f;
     config.mask_radius = 1.25f;
     config.ipd         = 0.064f;
     config.mirror_view = SIM_MirrorView::Left;
@@ -3239,9 +3269,6 @@ void sim_default_config (SIM_Config& config)
     config.devices[(u32)SIM_Device::Head]      = { .pose = { { 0.0f, 1.6f, 0.0f }, zm::QUAT_IDENTITY }, .active = true };
     config.devices[(u32)SIM_Device::LeftHand]  = { .pose = { { -0.2f, 1.3f, -0.3f }, held }, .active = true };
     config.devices[(u32)SIM_Device::RightHand] = { .pose = { { 0.2f, 1.3f, -0.3f }, held }, .active = true };
-    // The grip turned 60 degrees down, where OVRPlugin's controller pose points, which Meta's
-    // samples aim with
-    config.aim_offset  = { { 0.0f, 0.0f, -0.05f }, zm::quat_from_axis_angle({ 1.0f, 0.0f, 0.0f }, -60.0f * zm::DEG_TO_RAD) };
     config.palm_offset = { { 0.0f, 0.0f, 0.0f }, zm::QUAT_IDENTITY };
 
     config.move_speed           = 1.0f;
@@ -4264,14 +4291,16 @@ b8 sim_apply_device (SIM_Config& config, const char* name)
         }
         cstr_copy(config.device, sizeof(config.device), preset.name);
         cstr_copy(config.system_name, sizeof(config.system_name), preset.system_name);
-        config.vendor_id   = SIM_META_VENDOR_ID;
+        config.vendor_id   = preset.vendor_id;
         memory_copy(config.headset_id, preset.headset_id, sizeof(config.headset_id));
         config.controller  = preset.controller;
         config.view_width  = preset.view_width;
         config.view_height = preset.view_height;
+        config.fov_degrees = preset.fov_degrees;
         memory_copy(config.refresh_rates, preset.refresh_rates, sizeof(config.refresh_rates));
         config.refresh_rates_count = preset.refresh_rates_count;
         config.hand_aim            = preset.hand_aim;
+        config.aim_offset          = { preset.controller_aim.position, zm::quat_from_axis_angle({ 1.0f, 0.0f, 0.0f }, -preset.controller_aim.down_degrees * zm::DEG_TO_RAD) };
         return true;
     }
     return false;

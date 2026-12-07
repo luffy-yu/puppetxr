@@ -373,7 +373,7 @@ TEST_P(UiTest, every_controller_input_of_the_devices_panel_reaches_the_simulator
     f32 x = 0.0f;
     f32 y = 0.0f;
     ASSERT_TRUE(ui_find_item(clicker.ui, "active", x, y)) << "the Devices panel shows";
-    const SIM_Controller controllers[] = { SIM_Controller::MetaTouchPlus, SIM_Controller::MetaTouchPro, SIM_Controller::OculusTouch, SIM_Controller::KhrSimple };
+    const SIM_Controller controllers[] = { SIM_Controller::MetaTouchPlus, SIM_Controller::MetaTouchPro, SIM_Controller::OculusTouch, SIM_Controller::KhrSimple, SIM_Controller::Pico4Ultra };
     const struct { const char* tab; SIM_Device device; } hands[] = { { "Left", SIM_Device::LeftHand }, { "Right", SIM_Device::RightHand } };
     for (SIM_Controller controller : controllers)
     {
@@ -460,6 +460,7 @@ TEST_P(UiTest, every_controller_input_of_the_devices_panel_reaches_the_simulator
     const struct { const char* item; SIM_Controller controller; } types[] = {
         { "Oculus Touch", SIM_Controller::OculusTouch }, { "KHR simple", SIM_Controller::KhrSimple },
         { "Meta Touch Pro", SIM_Controller::MetaTouchPro }, { "Meta Touch Plus", SIM_Controller::MetaTouchPlus },
+        { "PICO 4 Ultra", SIM_Controller::Pico4Ultra },
     };
     for (const auto& type : types)
     {

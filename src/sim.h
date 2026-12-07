@@ -134,6 +134,7 @@ enum class SIM_Controller : u8
     KhrSimple,
     MetaTouchPro,  // Quest Pro
     MetaTouchPlus, // Quest 3
+    Pico4Ultra,    // PICO 4 Ultra
     Count,
 };
 
@@ -936,7 +937,7 @@ struct SIM_Config
 
     Vec2             stage_bounds;
     SIM_DeviceConfig devices[(u32)SIM_Device::Count];
-    Pose             aim_offset;
+    Pose             aim_offset; // a controller's aim pose in its grip pose (sim_apply_device)
     Pose             palm_offset;
     SIM_HandAim      hand_aim;
 
@@ -1038,7 +1039,7 @@ b8                sim_parse_config           (SIM_Config& config, const char* js
 b8                sim_load_config            (SIM_Config& config, const char* path); // file on top of the current contents
 void              sim_apply_env              (SIM_Config& config);
 b8                sim_find_config_path       (char* out_path, usize out_size);
-b8                sim_apply_device           (SIM_Config& config, const char* name); // a headset preset's name, ids, controller, eye size, rates and hand aim; false and unchanged for an unknown one
+b8                sim_apply_device           (SIM_Config& config, const char* name); // a headset preset's name, ids, controller, eye size, field of view, rates, controller aim and hand aim; false and unchanged for an unknown one
 b8                sim_hand_aim_valid         (const SIM_HandAim& aim); // within the ranges the config allows
 const char*       sim_hand_aim_model_name    (SIM_HandAimModel model);  // "grip", "pivot"
 u32               sim_device_count           ();

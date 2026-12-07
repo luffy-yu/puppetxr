@@ -67,7 +67,7 @@ if (PUPPETXR_VERSION_GET_MINOR(runtime_version) >= 2) { /* behave differently */
 | `record_start`, `record_stop` | record from the current state (`docs/recording-format.md`) |
 | `replay_start`, `replay_stop` | replay a recording made at the same eye resolution and refresh rate |
 | `request_exit` | the session goes to STOPPING at the next frame |
-| `get_controller`, `set_controller` | simulated controller type: Meta Touch Plus (default), Touch Pro, Oculus Touch or KHR simple; `PUPPETXR_ERROR_BUSY` while recording or replaying |
+| `get_controller`, `set_controller` | simulated controller type: Meta Touch Plus (default), Touch Pro, Oculus Touch, PICO 4 Ultra (API version 5) or KHR simple; `PUPPETXR_ERROR_BUSY` while recording or replaying |
 | `get_room`, `set_room` | the simulated room by name (`docs/world.md`), null or `""` for none; unknown or invalid rooms give `PUPPETXR_ERROR_INVALID_ARGUMENT` and keep the current one; `PUPPETXR_ERROR_BUSY` while recording or replaying. `replay_start` loads the recording's room and fails with `PUPPETXR_ERROR_IO` when it is missing or its files changed |
 | `get_control_mode`, `set_control_mode` | the profiles `body`, `head`, `left` and `right`, which were the control modes; `get_control_mode` gives `PUPPETXR_ERROR_NOT_AVAILABLE` in another profile and `PUPPETXR_Status.control_mode` is -1 there |
 | `profiler_start`, `profiler_stop` | a zone profile capture into a Chrome trace (`docs/profiling.md`), with or without an instance; `PUPPETXR_ERROR_BUSY` while one runs, `PUPPETXR_ERROR_IO` when the file cannot be made, stop without a capture `PUPPETXR_ERROR_NOT_AVAILABLE` |
@@ -129,4 +129,5 @@ Binding from puppetxr 1.0 on (see rule 11 in `AGENTS.md`):
 
 Before 1.0 the API may still change; every change bumps the version. Version 2 added
 `load_model` and the `scale` and `model` fields of `PUPPETXR_Prop`. Version 4 added
-`point_hand_at`; `point_hand` with a null ray aims a tracked hand from the shoulder since.
+`point_hand_at`; `point_hand` with a null ray aims a tracked hand from the shoulder since. Version 5
+added `PUPPETXR_CONTROLLER_PICO4_ULTRA`, which an older runtime refuses as an invalid argument.

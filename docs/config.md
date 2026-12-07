@@ -85,8 +85,8 @@ unknown keys are ignored with a warning only for bad values.
 | `clock.refresh_rates` | the other rates an app may request with `XR_FB_display_refresh_rate`, up to 8 in 1..1000 Hz; `refresh_rate_hz` is always one of them. Default `[72, 80, 90, 120]` like Quest 3 |
 | `views.width`, `views.height` | per-eye render resolution recommended to the app. Apps cannot change resolution at runtime, so it is fixed for the run. Default 1680x1760 like Quest 3 |
 | `views.mirror` | `left`, `right` or `both`: which eye the mirror window shows; views are downscaled to fit the window but never upscaled. Default `left` |
-| `controller` | simulated controllers: `meta_touch_plus` (default, Quest 3), `meta_touch_pro` (Quest Pro), `oculus_touch` or `khr_simple`; also selectable in the UI, fixed while recording or replaying |
-| `views.fov_degrees` | full angle per eye on both axes; poses are offset by half `ipd` from the head |
+| `controller` | simulated controllers: `meta_touch_plus` (default, Quest 3), `meta_touch_pro` (Quest Pro), `oculus_touch`, `pico4_ultra` (PICO 4 Ultra) or `khr_simple`; also selectable in the UI, fixed while recording or replaying |
+| `views.fov_degrees` | full angle per eye on both axes, default the preset's (90 for the Quests); poses are offset by half `ipd` from the head |
 | `views.mask_radius` | size of the lens mask (`views.lens_mask`) for `XR_KHR_visibility_mask`: an ellipse of this many half-extents of the view around its center cuts the corners; default 1.25, 0 (or 1.41 and more) means no mask. The composite (mirror window and screenshots) is black outside it, as the wearer sees it (docs/compositor.md) |
 | `views.lens_mask` | the lens mask on (default off, so the whole view shows): black outside `mask_radius` in the mirror window and screenshots, and the hidden area apps get from `XR_KHR_visibility_mask`. The Display section switches it while running, and apps get `XrEventDataVisibilityMaskChangedKHR` for both views; `PUPPETXR_LENS_MASK=0\|1`, `puppetxrctl lens mask on\|off` |
 | `devices.*.orientation` | quaternion `[x, y, z, w]`, normalized on load. The hands default to 60 degrees about X, the handle raised, which makes the aim pose (60 degrees below the grip, where OVRPlugin's controller pose points and Meta's samples aim) level and forward |
@@ -123,7 +123,7 @@ unknown keys are ignored with a warning only for bad values.
 | `rooms_dir` | where rooms are looked up; empty means `data/rooms/` of the source tree for development builds, else `<datadir>/puppetxr/rooms` of the install |
 | key names | `a`..`z`, `0`..`9`, `f1`..`f12`, `space`, `escape`, `enter`, `tab`, `backspace`, `arrow_*`, `left_shift`, `left_ctrl`, `left_alt`, `right_*`, `mouse_left`, `mouse_right`, `mouse_middle`, `grave` (the key left of 1), `left_bracket`, `right_bracket` (right of P; Ü and + on German layouts), `insert`, `delete`, `home`, `end`, `page_up`, `page_down`, `minus`, `equals`, `backslash`, `semicolon`, `apostrophe`, `comma`, `period`, `slash`, `non_us_backslash`, `caps_lock`, `scroll_lock`, `num_lock`, `print_screen`, `pause`, `menu`, `left_super`, `right_super`, `keypad_0`..`keypad_9`, `keypad_decimal`, `keypad_divide`, `keypad_multiply`, `keypad_minus`, `keypad_plus`, `keypad_enter`, `keypad_equals`, `f13`..`f24`, `mouse_x1`, `mouse_x2`; all name positions on a US layout |
 | slot names | `trigger`, `grip`, `primary` (X left, A right), `secondary` (Y, B), `menu` (left Touch, both simple; on the right Touch, which has none, the left one's), `system` (right Touch), `stick`, `stick_click`; the same on every Touch generation; on `khr_simple` only `trigger` (select) and `menu` |
-| input names | `x/click`, `x/touch`, `y/click`, `y/touch`, `a/click`, `a/touch`, `b/click`, `b/touch`, `menu/click`, `system/click`, `squeeze/value`, `trigger/value`, `trigger/touch`, `thumbstick`, `thumbstick/click`, `thumbstick/touch`, `thumbrest/touch`, `trigger/proximity`, `thumb_resting_surfaces/proximity` (every Touch; `x`, `y` and `menu/click` on the left hand only, `a`, `b` and `system/click` on the right only, as the profiles bind them); `trigger/curl`, `trigger/slide` (Touch Pro and Plus); `thumbrest/force`, `stylus/force` (Touch Pro); `trigger/force` (Touch Plus); `select/click`, `menu/click` (KHR simple). With `auto_touch` a pressed button also touches, and a touched trigger or thumb surface is also in proximity. Bindings to inputs the current controller lacks are ignored |
+| input names | `x/click`, `x/touch`, `y/click`, `y/touch`, `a/click`, `a/touch`, `b/click`, `b/touch`, `menu/click`, `system/click`, `squeeze/value`, `trigger/value`, `trigger/touch`, `thumbstick`, `thumbstick/click`, `thumbstick/touch`, `thumbrest/touch`, `trigger/proximity`, `thumb_resting_surfaces/proximity` (every Touch; `x`, `y` and `menu/click` on the left hand only, `a`, `b` and `system/click` on the right only, as the profiles bind them); `trigger/curl`, `trigger/slide` (Touch Pro and Plus); `thumbrest/force`, `stylus/force` (Touch Pro); `trigger/force` (Touch Plus); the PICO 4 Ultra has every Touch input but `thumbrest/touch` and the two proximities, its profiles' `trigger/click` and `squeeze/click` are on past 0.71 of the values; `select/click`, `menu/click` (KHR simple). With `auto_touch` a pressed button also touches, and a touched trigger or thumb surface is also in proximity. Bindings to inputs the current controller lacks are ignored |
 
 Environment overrides: `PUPPETXR_TRACE=1|<names>`, `PUPPETXR_DEVICE=<preset>` (wins over the file's `device`, the file's other keys still win over the preset), `PUPPETXR_RUNTIME_NAME=<name>`, `PUPPETXR_ACCEPT_TIME_ZERO=0|1`, `PUPPETXR_ACCEPT_OLDER_FRAME_TIME=0|1`, `PUPPETXR_DISCOVER_BEFORE_RUNNING=0|1`, `PUPPETXR_HEADLESS=1`, `PUPPETXR_VIDEO_DRIVER=wayland|x11|windows|cocoa|offscreen` (the window system the mirror window uses; default the first that finds a display), `PUPPETXR_SHOW_WELCOME=0|1`, `PUPPETXR_FIXED_STEP=1`, `PUPPETXR_RECORD=<path>`, `PUPPETXR_PROFILE=<path>`,
 `PUPPETXR_REPLAY=<path>`, `PUPPETXR_REPLAY_EXIT=0`, `PUPPETXR_SCREENSHOT_DIR=<dir>`, `PUPPETXR_SCREENSHOT_AT=<frame>`,
@@ -169,25 +169,37 @@ and reach far below the eyes' field of view.
 
 ## Device presets
 
-A preset is a headset as Meta's PC runtime (Link) presents it: the system name and vendor id of
-`xrGetSystemProperties`, the `XR_META_headset_id` UUID, the controller, the eye buffer size the
-runtime recommends (`xrEnumerateViewConfigurationViews`), the refresh rates of
-`XR_FB_display_refresh_rate` and how tracked hands aim (`hands.aim`; `quest3` for every preset). Meta's OVRPlugin takes its headset type from the UUID (OVRPlugin 207
+A preset is a headset as its vendor's runtime presents it, Meta's through its PC runtime (Link),
+PICO's on the headset: the system name and vendor id of `xrGetSystemProperties`, the
+`XR_META_headset_id` UUID, the controller, the eye buffer size the runtime recommends
+(`xrEnumerateViewConfigurationViews`), the field of view of `xrLocateViews`, the refresh rates of
+`XR_FB_display_refresh_rate`, where a controller's aim pose is in its grip pose (`aim_offset`) and how tracked hands aim (`hands.aim`; `quest3` for every preset). Meta's OVRPlugin takes its headset type from the UUID (OVRPlugin 207
 treats an unknown one as a Quest 2, and falls back to the system name without the extension), so
 MRUK and the Meta XR SDKs see the model the preset names and pick its controller models. Table `sim_device_presets` in `src/sim.cpp`,
 `sim_apply_device`; keys in the file or the environment change any value afterwards.
 
-| `device` | System name | Headset id | OVRPlugin type | Controller | Eye buffer | Refresh rates (Hz) |
-|---|---|---|---|---|---|---|
-| `quest3` (default) | Meta Quest 3 | `6409e3b3-5089-4ed6-868e-aaed82da3676` | `Meta_Link_Quest_3` | `meta_touch_plus` | 1680x1760 | 72, 80, 90, 120 |
-| `quest3s` | Meta Quest 3S | `8c2ec447-ac73-419f-9096-36a772337862` | `Meta_Link_Quest_3S` | `meta_touch_plus` | 1440x1584 | 72, 80, 90, 120 |
-| `quest2` | Oculus Quest2 | `525078a5-5aab-4dc9-b802-1ebd6c7cfff4` | `Oculus_Link_Quest_2` | `oculus_touch` | 1440x1584 | 72, 80, 90, 120 |
-| `questpro` | Meta Quest Pro | `990986c7-9bad-475f-8983-c1c7bd49ad51` | `Meta_Link_Quest_Pro` | `meta_touch_pro` | 1800x1920 | 72, 90 |
+| `device` | System name | Headset id | OVRPlugin type | Controller | Eye buffer | Field of view | Refresh rates (Hz) |
+|---|---|---|---|---|---|---|---|
+| `quest3` (default) | Meta Quest 3 | `6409e3b3-5089-4ed6-868e-aaed82da3676` | `Meta_Link_Quest_3` | `meta_touch_plus` | 1680x1760 | 90 | 72, 80, 90, 120 |
+| `quest3s` | Meta Quest 3S | `8c2ec447-ac73-419f-9096-36a772337862` | `Meta_Link_Quest_3S` | `meta_touch_plus` | 1440x1584 | 90 | 72, 80, 90, 120 |
+| `quest2` | Oculus Quest2 | `525078a5-5aab-4dc9-b802-1ebd6c7cfff4` | `Oculus_Link_Quest_2` | `oculus_touch` | 1440x1584 | 90 | 72, 80, 90, 120 |
+| `questpro` | Meta Quest Pro | `990986c7-9bad-475f-8983-c1c7bd49ad51` | `Meta_Link_Quest_Pro` | `meta_touch_pro` | 1800x1920 | 90 | 72, 90 |
+| `pico4ultra` | PICO 4 Ultra Enterprise HMD | none | | `pico4_ultra` | 1920x1920 | 103.9965 | 72, 90 |
 
-- The vendor id is Meta's, `0x2833`, for every preset.
+- The vendor id is Meta's, `0x2833`, for the Quest presets; PICO's runtime reports 42, Monado's.
 - The refresh rate stays `clock.refresh_rate_hz` (90 by default), which every preset offers.
-- The field of view stays `views.fov_degrees` for every preset: one symmetric angle, as recordings
-  store it. The models' own asymmetric eye angles need a recording format version (TODO.md).
+- The field of view is `views.fov_degrees`, one symmetric angle per eye for both axes, as recordings
+  store it. Quests' own eye angles are asymmetric and need a recording format version (TODO.md);
+  their presets keep 90 degrees. The PICO 4 Ultra's views are symmetric: 0.907541 rad to every side.
+- A controller aims from its grip turned 60 degrees down and 5 cm ahead on the Quest presets, where
+  OVRPlugin's controller pose points; on `pico4ultra` from its grip turned 34 degrees down, 1.6 mm
+  left, 3.9 cm down and 3.3 cm ahead, the same on both hands, as PICO's runtime puts it.
+- `pico4ultra` was measured on a PICO 4 Ultra Enterprise (PICO OS 5.15.4, runtime 2.2.0) with an
+  OpenXR app on the headset: the runtime names itself `Pico XRRuntime()` (`runtime_name` stays
+  puppetxr's), recommends 1920x1920 (at most 2560x2560, no multisampling), offers the opaque and
+  alpha blend modes, VIEW, LOCAL, STAGE and LOCAL_FLOOR, and switches an app to 90 Hz; with the
+  controllers in hand it gives them the profiles and clicks of docs/openxr.md, Actions, and the aim
+  above. Its hands were not measured; they aim as a Quest 3's.
 
 ## Known modules
 

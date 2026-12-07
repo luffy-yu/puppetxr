@@ -99,6 +99,8 @@
     X(FB_touch_controller_pro,                XR_FB_TOUCH_CONTROLLER_PRO_EXTENSION_NAME,                XR_FB_touch_controller_pro_SPEC_VERSION)                \
     X(META_touch_controller_plus,             XR_META_TOUCH_CONTROLLER_PLUS_EXTENSION_NAME,             XR_META_touch_controller_plus_SPEC_VERSION)             \
     X(FB_touch_controller_proximity,          XR_FB_TOUCH_CONTROLLER_PROXIMITY_EXTENSION_NAME,          XR_FB_touch_controller_proximity_SPEC_VERSION)          \
+    X(BD_controller_interaction,              XR_BD_CONTROLLER_INTERACTION_EXTENSION_NAME,              XR_BD_controller_interaction_SPEC_VERSION)              \
+    X(BD_ultra_controller_interaction,        XR_BD_ULTRA_CONTROLLER_INTERACTION_EXTENSION_NAME,        XR_BD_ultra_controller_interaction_SPEC_VERSION)        \
     X(FB_haptic_amplitude_envelope,           XR_FB_HAPTIC_AMPLITUDE_ENVELOPE_EXTENSION_NAME,           XR_FB_haptic_amplitude_envelope_SPEC_VERSION)           \
     X(FB_haptic_pcm,                          XR_FB_HAPTIC_PCM_EXTENSION_NAME,                          XR_FB_haptic_pcm_SPEC_VERSION)                          \
     X(EXT_haptic_parametric,                  XR_EXT_HAPTIC_PARAMETRIC_EXTENSION_NAME,                  XR_EXT_haptic_parametric_SPEC_VERSION)                  \
@@ -266,6 +268,10 @@ enum class OXR_Profile : u8
     MetaTouchPlus,
     HandInteraction, // ext/hand_interaction_ext, served by tracked hands
     EyeGaze,         // ext/eye_gaze_interaction on /user/eyes_ext
+    Pico4,           // bytedance/pico4_controller
+    PicoUltra,       // bytedance/pico_ultra_controller_bd
+    PicoNeo3,        // bytedance/pico_neo3_controller
+    PicoG3,          // bytedance/pico_g3_controller
     Count,
     None = Count,
 };
@@ -273,7 +279,7 @@ enum class OXR_Profile : u8
 enum class OXR_SourceKind : u8
 {
     Bool = 0,
-    FloatAsBool, // float input reported as a boolean click, for khr/simple_controller select
+    FloatAsBool, // float input reported as a boolean click past the component's threshold
     Float,
     Vec2,
     Vec2X,
@@ -285,12 +291,13 @@ enum class OXR_SourceKind : u8
 
 struct OXR_ProfileComponent
 {
-    const char*      path;   // after /user/hand/<side>
+    const char*      path;      // after /user/hand/<side>
     OXR_SourceKind   kind;
     SIM_Input        input;
     SIM_HandPose     pose;
-    u8               sides;  // bit 0 left, bit 1 right
-    SIM_HapticOutput haptic; // Haptic components
+    u8               sides;     // bit 0 left, bit 1 right
+    SIM_HapticOutput haptic;    // Haptic components
+    f32              threshold; // FloatAsBool components
 };
 
 // Interaction profiles of the registry, generated into oxr_profiles.inc. An availability is an

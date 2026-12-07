@@ -26,6 +26,8 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 TOUCH = ["oculus_touch", "meta_touch_pro", "meta_touch_plus"]
+SHARED = TOUCH + ["khr_simple"]  # Touch's shell, face, trigger and menu button, which KHR simple takes
+PICO = ["pico4_ultra"]
 SMOOTH = math.cos(math.radians(42))  # edges sharper than this split their vertices
 
 
@@ -42,7 +44,9 @@ WELL = (0.020, 0.020, 0.022)
 CAP = (0.040, 0.041, 0.044)
 MODIFIER = (0.075, 0.076, 0.080)
 LEGEND = (0.75, 0.76, 0.76)
-MATERIALS = [SHELL, FACE, RUBBER, BUTTON, LABEL, ACCENT, LENS, ALUMINIUM, WELL, CAP, MODIFIER, LEGEND]
+PEARL = (0.68, 0.69, 0.69)
+ORANGE = (0.90, 0.19, 0.035)
+MATERIALS = [SHELL, FACE, RUBBER, BUTTON, LABEL, ACCENT, LENS, ALUMINIUM, WELL, CAP, MODIFIER, LEGEND, PEARL, ORANGE]
 
 PALETTE_ROWS = 16  # SIM_MODEL_PALETTE_ROWS
 PALETTE_CELL = 16  # texels a row is high: mipmaps must not mix materials
@@ -320,12 +324,16 @@ def palette():
 
 
 def device(parts, nodes):
-    # Each part is occluded by what a right Touch Plus has, and by itself
+    # Each part is occluded by what a right Touch Plus has, a PICO part by what its hand's PICO 4 Ultra
+    # has, and by itself
     common = [p for p in parts if (not p["controllers"] or "meta_touch_plus" in p["controllers"]) and p["hand"] != "left" and p["occludes"]]
     out = []
     for p in parts:
         row = (MATERIALS.index(p["material"]) + 0.5) / PALETTE_ROWS
-        uvs = [c for value in occlusion(p, common if p in common else common + [p]) for c in ((0.5 + value * (PALETTE_WIDTH - 1)) / PALETTE_WIDTH, row)]
+        near = common
+        if p["controllers"] == PICO:
+            near = [q for q in parts if q["controllers"] == PICO and q["hand"] in (None, p["hand"] or "right") and q["occludes"]]
+        uvs = [c for value in occlusion(p, near if p in near else near + [p]) for c in ((0.5 + value * (PALETTE_WIDTH - 1)) / PALETTE_WIDTH, row)]
         entry = {"node": p["node"]}
         if p["controllers"]:
             entry["controllers"] = p["controllers"]
@@ -382,6 +390,11 @@ def shell():
     head = loft([head_section(-0.0255, 0.0155, 0.0155), head_section(-0.021, 0.0235, 0.0235), head_section(-0.0145, 0.0295, 0.0305), head_section(-0.008, 0.0322, 0.0337),
                  head_section(-0.0035, 0.0328, 0.0345), head_section(-0.0008, 0.0320, 0.0337), head_section(0.0, 0.0306, 0.0322)], n=56)
     points, faces = join(handle, head)
+    return remeshed(points, faces, 2600)
+
+
+def remeshed(points, faces, triangles):
+    # One smooth closed surface around overlapping closed meshes
     mesh = bpy.data.meshes.new("shell")
     mesh.from_pydata(points, [], faces)
     o = bpy.data.objects.new("shell", mesh)
@@ -396,7 +409,7 @@ def shell():
     o.modifiers.clear()
     o.data = mesh
     decimate = o.modifiers.new("decimate", "DECIMATE")
-    decimate.ratio = min(1.0, 2600 / (2 * len(mesh.polygons)))
+    decimate.ratio = min(1.0, triangles / (2 * len(mesh.polygons)))
     mesh = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(o)
     return [v.co.copy() for v in mesh.vertices], [tuple(p.vertices) for p in mesh.polygons]
@@ -434,11 +447,11 @@ def controller():
     rest = lathe(on_face(0.0130, -0.0178, 0.0007), NORMAL, [(0.0066, 0), (0.0064, 0.0006), (0.0056, 0.0008), (0.004, 0.0004), (0, 0.0001)], 24, squash=(1.1, 0.8))
     at = on_face(*stick)
     collar = lathe(at + NORMAL * 0.0006, NORMAL, [(0.0112, 0), (0.0110, 0.0010), (0.0100, 0.0014), (0.0092, 0.0008), (0.0062, 0.0003), (0, 0.0003)], 32)
-    add("body", SHELL, shell(), axes)
-    add("body", FACE, join(plate, house), axes)
+    add("body", SHELL, shell(), axes, controllers=SHARED)
+    add("body", FACE, join(plate, house), axes, controllers=SHARED)
     # The shell has few vertices around the band, which would spread its thin shadow over the handle
-    add("body", ACCENT, band, axes, occludes=False)
-    add("body", RUBBER, wells[2], axes)
+    add("body", ACCENT, band, axes, controllers=SHARED, occludes=False)
+    add("body", RUBBER, wells[2], axes, controllers=SHARED)
     add("body", RUBBER, join(rest, wells[0], wells[1]), axes, controllers=TOUCH)
     add("body", ACCENT, collar, axes, controllers=TOUCH)
     # Touch Pro finds itself with cameras
@@ -449,7 +462,7 @@ def controller():
     trigger = loft([blade_section(-0.0640, -0.0345, 0.0030, 0.0018, 0.75), blade_section(-0.0625, -0.0360, 0.0082, 0.0052, 0.7), blade_section(-0.0570, -0.0395, 0.0098, 0.0074, 0.5),
                     blade_section(-0.0490, -0.0405, 0.0100, 0.0078, 0.2), blade_section(-0.0405, -0.0385, 0.0098, 0.0070, -0.1), blade_section(-0.0320, -0.0372, 0.0094, 0.0054, -0.1),
                     blade_section(-0.0240, -0.0392, 0.0086, 0.0042, 0.15), blade_section(-0.0205, -0.0412, 0.0060, 0.0026, 0.3), blade_section(-0.0198, -0.0418, 0.0015, 0.0008, 0.3)], n=24, sub=2)
-    add("trigger", BUTTON, trigger, axes)
+    add("trigger", BUTTON, trigger, axes, controllers=SHARED)
     squeeze = loft([pad_section(0.0285, 0.0012, 0.0006), pad_section(0.0280, 0.0050, 0.0030), pad_section(0.0250, 0.0082, 0.0052), pad_section(0.0170, 0.0096, 0.0064),
                     pad_section(0.0080, 0.0096, 0.0064), pad_section(0.0000, 0.0084, 0.0052), pad_section(-0.0032, 0.0052, 0.0030), pad_section(-0.0038, 0.0012, 0.0006)], n=24, sub=2)
     add("squeeze", BUTTON, squeeze, axes, controllers=TOUCH)
@@ -467,7 +480,7 @@ def controller():
         right, left = (face_text(c, b[0], b[1], 0.0072, 0.00365) for c in letters)
         add(node, LABEL, right, axes, controllers=TOUCH, hand="right")
         add(node, LABEL, mirrored(left, b[0]), axes, controllers=TOUCH, hand="left")
-    add("menu", BUTTON, caps[2], axes)
+    add("menu", BUTTON, caps[2], axes, controllers=SHARED)
     # The first Touch generations track through a ring around the hand
     add("ring", FACE, torus(grip(0.0, -0.030, -0.036), Y, Z, X, 0.052, 0.0055, 48, 10), axes, controllers=["oculus_touch"])
 
@@ -476,14 +489,199 @@ def controller():
     none = [0.0, 0.0, 0.0]
     # turn: rotation vectors (axis times radians) at 1 of the node's two values; travel at 1 of its press
     nodes = [
-        {"name": "trigger", "pivot": vec(grip(0, -0.0330, -0.0600)), "turn": [vec(X * -0.24), none], "travel": none},
-        {"name": "squeeze", "pivot": none, "turn": [none, none], "travel": vec(Y * 0.0022)},
-        {"name": "thumbstick", "pivot": vec(at), "turn": [vec(NORMAL.cross(X) * 0.35), vec(NORMAL.cross(FORWARD) * 0.35)], "travel": sink(0.0012)},
-        {"name": "primary", "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
-        {"name": "secondary", "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
-        {"name": "menu", "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
+        {"name": "trigger", "controllers": SHARED, "pivot": vec(grip(0, -0.0330, -0.0600)), "turn": [vec(X * -0.24), none], "travel": none},
+        {"name": "squeeze", "controllers": SHARED, "pivot": none, "turn": [none, none], "travel": vec(Y * 0.0022)},
+        {"name": "thumbstick", "controllers": SHARED, "pivot": vec(at), "turn": [vec(NORMAL.cross(X) * 0.35), vec(NORMAL.cross(FORWARD) * 0.35)], "travel": sink(0.0012)},
+        {"name": "primary", "controllers": SHARED, "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
+        {"name": "secondary", "controllers": SHARED, "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
+        {"name": "menu", "controllers": SHARED, "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
     ]
-    return device(parts, nodes)
+    return device(parts, nodes + pico_controller(add))
+
+
+#
+# PICO 4 Ultra controller, the right hand's, after PICO's product photos. Its long flat face lies 30
+# degrees off the handle, 4 from the aim PICO's runtime reports (sim_pico_aim in src/sim.cpp): a round
+# front on a head that narrows to a round trigger, a narrow end over the handle. The stick is ahead and
+# out, A and B in, the home and capture buttons out and back; the left one has its menu and home
+# buttons there instead
+#
+
+P_TILT = math.radians(60)  # FACE_TILT for this face
+P_UP = (Z * math.cos(P_TILT) + Y * math.sin(P_TILT)).normalized()
+P_AHEAD = (Z * math.sin(P_TILT) - Y * math.cos(P_TILT)).normalized()
+P_FACE = 0.0232    # the face's height above the grip
+P_FRONT = 0.0514   # how far ahead of the grip the centre of its round front is
+P_RADIUS = 0.0295  # of the round front
+P_TAIL = 0.0135    # of the narrow end, P_BACK behind the round front's centre
+P_BACK = 0.0262
+
+
+def pico(ahead, up, out=0.0):
+    return P_AHEAD * ahead + P_UP * up + X * out
+
+
+def on_pico_face(out, ahead, height=0.0):
+    return pico(P_FRONT + ahead, P_FACE + height, out)
+
+
+def hull(points):
+    # Convex, counter-clockwise (Andrew's monotone chain)
+    points = sorted(set(points))
+
+    def chain(sequence):
+        out = []
+        for p in sequence:
+            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(p)
+        return out
+
+    return chain(points)[:-1] + chain(points[::-1])[:-1]
+
+
+def teardrop(center, ex, ey, front, tail, back, n, wide=1.0):
+    # The hull of a circle of radius front around center and one of radius tail back behind it along
+    # -ey, where n rays from center leave it, so that the rings of a loft line up; wide scales it along ex
+    circle = [(math.cos(2 * math.pi * i / 90), math.sin(2 * math.pi * i / 90)) for i in range(90)]
+    outline = hull([(front * c, front * s) for c, s in circle] + [(tail * c, tail * s - back) for c, s in circle])
+    points = []
+    for i in range(n):
+        dx, dy = math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)
+        reach = 0.0
+        for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1]):
+            sx, sy = x1 - x0, y1 - y0
+            det = sx * dy - dx * sy
+            if abs(det) > 1e-15:
+                s = (dx * y0 - dy * x0) / det
+                t = (sx * y0 - sy * x0) / det
+                if -1e-9 <= s <= 1 + 1e-9 and t > reach:
+                    reach = t
+        points.append(center + ex * (reach * dx * wide) + ey * (reach * dy))
+    return points
+
+
+def pico_loft(sections, n, sub=3, caps=(True, True)):
+    # Teardrop sections (ahead, up, front, tail, back, wide) along the face, Catmull-Rom between them
+    full = []
+    last = len(sections) - 1
+    for i in range(last):
+        p = [sections[max(i - 1, 0)], sections[i], sections[i + 1], sections[min(i + 2, last)]]
+        for j in range(sub):
+            u = j / sub
+            full.append(tuple(0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3) for a, b, c, d in zip(*p)))
+    full.append(sections[-1])
+    return skin([teardrop(pico(ahead, up), X, P_AHEAD, front, tail, back, n, wide) for ahead, up, front, tail, back, wide in full], caps)
+
+
+def below(mesh, at, normal):
+    # What of a closed mesh is below the plane through at, closed again
+    bm = bmesh.new()
+    verts = [bm.verts.new(p) for p in mesh[0]]
+    for face in mesh[1]:
+        bm.faces.new([verts[i] for i in face])
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=at, plane_no=normal, clear_outer=True)
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary])
+    return from_bmesh(bm)
+
+
+def pico_shell():
+    # A keel under the face that narrows as it goes down and keeps its front nearly upright, the trigger
+    # its bottom
+    head = pico_loft([(P_FRONT, P_FACE, 0.0315, 0.0155, P_BACK, 1.0), (P_FRONT, P_FACE - 0.0040, 0.0320, 0.0158, P_BACK, 1.0),
+                      (P_FRONT - 0.0004, P_FACE - 0.0090, 0.0318, 0.0150, P_BACK - 0.0030, 0.98), (P_FRONT - 0.0014, P_FACE - 0.0160, 0.0310, 0.0140, P_BACK - 0.0090, 0.92),
+                      (P_FRONT - 0.0029, P_FACE - 0.0240, 0.0298, 0.0125, P_BACK - 0.0150, 0.82), (P_FRONT - 0.0044, P_FACE - 0.0300, 0.0280, 0.0110, P_BACK - 0.0200, 0.68),
+                      (P_FRONT - 0.0052, P_FACE - 0.0335, 0.0262, 0.0095, P_BACK - 0.0230, 0.55)], 64)
+    handle = loft([handle_section(0.0600, 0.0, 0.0030, 0.0035), handle_section(0.0595, 0.0, 0.0080, 0.0090), handle_section(0.0565, 0.0, 0.0118, 0.0132),
+                   handle_section(0.0490, 0.0, 0.0133, 0.0150), handle_section(0.0330, 0.0, 0.0136, 0.0154), handle_section(0.0130, -0.0005, 0.0138, 0.0157),
+                   handle_section(-0.0070, -0.0015, 0.0141, 0.0160), handle_section(-0.0250, -0.0025, 0.0152, 0.0165), handle_section(-0.0400, -0.0035, 0.0175, 0.0172),
+                   handle_section(-0.0520, -0.0040, 0.0205, 0.0178), handle_section(-0.0620, -0.0045, 0.0225, 0.0180)], n=40, sub=4)
+    points, faces = join(head, below(handle, pico(0.0, P_FACE - 0.0005), P_UP))
+    return remeshed(points, faces, 2600)
+
+
+def pico_face_text(text, out, ahead, size, height):
+    basis = Matrix((X, P_AHEAD, P_UP)).transposed().to_4x4()
+    basis.translation = on_pico_face(out, ahead, height)
+    return transformed(text_mesh(text, size), basis)
+
+
+def pico_button(out, ahead, radius, dome):
+    at = on_pico_face(out, ahead, 0.0006)
+    well = lathe(at, P_UP, [(radius + 0.0010, -0.0004), (radius + 0.0010, 0.0005), (radius + 0.0004, 0.0006), (radius + 0.0002, 0.0002), (0, 0.0002)], 28)
+    cap = lathe(at, P_UP, [(radius, 0.0), (radius, dome * 0.6), (radius - 0.0005, dome * 0.85), (radius * 0.6, dome * 0.97), (0, dome)], 28)
+    return well, cap
+
+
+def pico_controller(add):
+    axes = from_grip_axes
+    stick, primary, secondary = (0.0070, 0.0100), (-0.0030, -0.0090), (-0.0115, 0.0030)
+    home, capture, left_home = (0.0060, -0.0190), (0.0200, -0.0040), (0.0120, -0.0160)
+    wells = {}
+    caps = {}
+    for name, (out, ahead), radius, dome in (("primary", primary, 0.0050, 0.0030), ("secondary", secondary, 0.0050, 0.0030), ("home", home, 0.0037, 0.0016),
+                                              ("capture", capture, 0.0037, 0.0016), ("left_home", left_home, 0.0037, 0.0016)):
+        wells[name], caps[name] = pico_button(out, ahead, radius, dome)
+
+    plate = skin([teardrop(on_pico_face(0, 0, height), X, P_AHEAD, P_RADIUS - inset, P_TAIL - inset, P_BACK, 64)
+                  for inset, height in ((0.0, -0.0020), (0.0, 0.0002), (0.0006, 0.0008), (0.0018, 0.0010), (0.0060, 0.0009))], (False, True))
+    at = on_pico_face(*stick)
+    collar = lathe(at + P_UP * 0.0006, P_UP, [(0.0108, 0), (0.0106, 0.0010), (0.0097, 0.0013), (0.0090, 0.0008), (0.0062, 0.0003), (0, 0.0003)], 32)
+    # The trigger fills a round opening low on the head's front, facing ahead and down
+    t_normal = (P_AHEAD * math.cos(math.radians(35)) - P_UP * math.sin(math.radians(35))).normalized()
+    t_up = (P_UP * math.cos(math.radians(35)) + P_AHEAD * math.sin(math.radians(35))).normalized()
+    t_at = pico(0.0735, P_FACE - 0.0290)
+    opening = lathe(t_at, t_normal, [(0.0138, -0.0040), (0.0138, 0.0006), (0.0132, 0.0010), (0.0128, 0.0002), (0, -0.0030)], 40)
+    add("body", PEARL, pico_shell(), axes, controllers=PICO)
+    add("body", PEARL, plate, axes, controllers=PICO)
+    add("body", MODIFIER, join(opening, collar), axes, controllers=PICO)
+    add("body", WELL, join(wells["primary"], wells["secondary"]), axes, controllers=PICO)
+    add("body", MODIFIER, join(wells["home"], wells["capture"]), axes, controllers=PICO, hand="right")
+    add("body", MODIFIER, join(wells["capture"], wells["left_home"]), axes, controllers=PICO, hand="left")
+    # The right one's capture button and the left one's home button do not reach an app
+    add("body", PEARL, caps["capture"], axes, controllers=PICO, hand="right")
+    add("body", PEARL, caps["left_home"], axes, controllers=PICO, hand="left")
+    ring = lathe(on_pico_face(*left_home, 0.00225), P_UP, [(0.0024, 0.0), (0.0024, 0.0002), (0.0017, 0.0002), (0.0017, 0.0)], 24)
+    add("body", ORANGE, ring, axes, controllers=PICO, hand="left")
+
+    trigger = lathe(t_at, t_normal, [(0.0125, -0.0040), (0.0125, 0.0006), (0.0121, 0.0026), (0.0106, 0.0043), (0.0080, 0.0054), (0.0043, 0.0060), (0, 0.0061)], 40)
+    add("trigger", PEARL, trigger, axes, controllers=PICO)
+    s_normal = (-X * 0.93 - Y * 0.37).normalized()
+    squeeze = lathe(grip(-0.0130, -0.0012, -0.0101), s_normal, [(0.0096, -0.0030), (0.0096, 0.0006), (0.0090, 0.0022), (0.0072, 0.0033), (0.0040, 0.0039), (0, 0.0040)], 32, squash=(0.72, 1.0))
+    add("squeeze", PEARL, squeeze, axes, controllers=PICO)
+
+    cap = lathe(at, P_UP, [(0.0046, 0.0002), (0.0040, 0.0036), (0.0052, 0.0058), (0.0078, 0.0064), (0.0084, 0.0072), (0.0084, 0.0082), (0.0078, 0.0090), (0.0066, 0.0091), (0.0050, 0.0083), (0.0025, 0.0078), (0, 0.0076)], 32)
+    ribs = []
+    for i in range(16):
+        a = 2 * math.pi * i / 16
+        out = X * math.cos(a) + P_AHEAD * math.sin(a)
+        ribs.append(lathe(at + out * 0.0084 + P_UP * 0.0077, out, [(0.00075, -0.0002), (0.0006, 0.00035), (0, 0.0005)], 5))
+    add("thumbstick", RUBBER, join(cap, *ribs), axes, controllers=PICO)
+
+    for node, b, letters in (("primary", primary, "AX"), ("secondary", secondary, "BY")):
+        add(node, CAP, caps[node], axes, controllers=PICO)
+        right, left = (pico_face_text(c, b[0], b[1], 0.0060, 0.00375) for c in letters)
+        add(node, LABEL, right, axes, controllers=PICO, hand="right")
+        add(node, LABEL, mirrored(left, b[0]), axes, controllers=PICO, hand="left")
+    # menu is the right hand's home button and the left hand's menu button, each where it sits
+    add("menu", PEARL, caps["home"], axes, controllers=PICO, hand="right")
+    ring = lathe(on_pico_face(*home, 0.00225), P_UP, [(0.0024, 0.0), (0.0024, 0.0002), (0.0017, 0.0002), (0.0017, 0.0)], 24)
+    add("menu", ORANGE, ring, axes, controllers=PICO, hand="right")
+    add("menu", PEARL, caps["capture"], axes, controllers=PICO, hand="left")
+    bars = [lathe(on_pico_face(capture[0] + dx, capture[1], 0.00225), P_UP, [(0.0005, 0.0), (0.0005, 0.0002), (0, 0.0002)], 8, squash=(1.0, 3.2)) for dx in (-0.0011, 0.0, 0.0011)]
+    add("menu", ALUMINIUM, join(*bars), axes, controllers=PICO, hand="left")
+
+    vec = lambda v: [round(c, 6) for c in axes(v)]
+    sink = lambda depth: vec(P_UP * -depth)
+    none = [0.0, 0.0, 0.0]
+    return [
+        {"name": "trigger", "controllers": PICO, "pivot": vec(t_at + t_up * 0.0115), "turn": [vec(X * -0.18), none], "travel": none},
+        {"name": "squeeze", "controllers": PICO, "pivot": none, "turn": [none, none], "travel": vec(s_normal * -0.0022)},
+        {"name": "thumbstick", "controllers": PICO, "pivot": vec(at), "turn": [vec(P_UP.cross(X) * 0.35), vec(P_UP.cross(P_AHEAD) * 0.35)], "travel": sink(0.0012)},
+        {"name": "primary", "controllers": PICO, "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
+        {"name": "secondary", "controllers": PICO, "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
+        {"name": "menu", "controllers": PICO, "pivot": none, "turn": [none, none], "travel": sink(0.0015)},
+    ]
 
 
 #

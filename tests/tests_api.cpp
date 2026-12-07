@@ -323,6 +323,18 @@ TEST_F(ApiTest, controller_type)
     EXPECT_EQ(api.set_input(PUPPETXR_DEVICE_LEFT_HAND, "stylus/force", 0.5f, 0.0f), PUPPETXR_SUCCESS);
     EXPECT_EQ(api.get_input(PUPPETXR_DEVICE_LEFT_HAND, "stylus/force", &x, nullptr), PUPPETXR_SUCCESS);
     EXPECT_FLOAT_EQ(x, 0.5f);
+
+    // API version 5
+    ASSERT_GE(api.version, 5u);
+    EXPECT_EQ(api.set_controller(PUPPETXR_CONTROLLER_PICO4_ULTRA), PUPPETXR_SUCCESS);
+    EXPECT_EQ(api.get_controller(&controller), PUPPETXR_SUCCESS);
+    EXPECT_EQ(controller, PUPPETXR_CONTROLLER_PICO4_ULTRA);
+    EXPECT_EQ(api.set_input(PUPPETXR_DEVICE_LEFT_HAND, "y/touch", 1.0f, 0.0f), PUPPETXR_SUCCESS);
+    EXPECT_EQ(api.get_input(PUPPETXR_DEVICE_LEFT_HAND, "y/touch", &x, nullptr), PUPPETXR_SUCCESS);
+    EXPECT_FLOAT_EQ(x, 1.0f);
+    PUPPETXR_Status status = { .struct_size = sizeof(PUPPETXR_Status) };
+    EXPECT_EQ(api.get_status(&status), PUPPETXR_SUCCESS);
+    EXPECT_EQ(status.controller, (i32)PUPPETXR_CONTROLLER_PICO4_ULTRA);
 }
 
 // The skeleton change period decides the skeletonChangedCount an app reads, so a replay takes the

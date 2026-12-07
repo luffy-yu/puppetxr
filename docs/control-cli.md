@@ -77,7 +77,7 @@ puppetxrctl [--target <pid|app|host:port>] [--json] [--timeout <ms>] <command> [
 | `step <frames>` | run exactly that many frames, then stay paused; replies once they ran |
 | `frame fault wait\|begin\|locate\|end <XrResult> [count]` | the next frame calls (default 1) of `xrWaitFrame`, `xrBeginFrame`, `xrLocateViews` or `xrEndFrame` fail with that `XrResult`, an error the call may return, e.g. -2 runtime failure, -17 session lost; count 0 clears (`set_frame_fault`, `docs/openxr.md`, Frame faults). The server answers in `xrWaitFrame` and `xrPollEvent`, so a wait fault may fail the wait that answered it |
 | `record start <path>`, `record stop`, `replay start <path>`, `replay stop` | as in the C API |
-| `controller [meta_touch_plus\|meta_touch_pro\|oculus_touch\|khr_simple]` | get or set |
+| `controller [meta_touch_plus\|meta_touch_pro\|oculus_touch\|pico4_ultra\|khr_simple]` | get or set |
 | `hand left\|right [controller\|hand]` | get or set what tracks the hand (`get_hand_source`, `set_hand_source`); a tracked hand pinches with `input <hand> trigger/value`, grabs with `squeeze/value` |
 | `body` | the 84 body tracking joints: name, position and orientation in stage space, tracked, confidence (`get_body_joints`, `docs/body-tracking.md`) |
 | `gesture list`, `gesture show <name>` | the loaded gestures' names, a gesture's JSON (`docs/hand-motion.md`) |

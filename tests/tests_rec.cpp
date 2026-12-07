@@ -468,9 +468,9 @@ TEST_F(RecTest, header_records_the_writer_and_controller)
     rec_release(recording);
 }
 
-TEST_F(RecTest, meta_controllers_round_trip)
+TEST_F(RecTest, meta_and_pico_controllers_round_trip)
 {
-    const SIM_Controller controllers[2] = { SIM_Controller::MetaTouchPro, SIM_Controller::MetaTouchPlus };
+    const SIM_Controller controllers[3] = { SIM_Controller::MetaTouchPro, SIM_Controller::MetaTouchPlus, SIM_Controller::Pico4Ultra };
     for (const SIM_Controller controller : controllers)
     {
         char path[OS_MAX_PATH];

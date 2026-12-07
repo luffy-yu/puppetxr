@@ -92,7 +92,7 @@ static const char* ctl_usage =
     "  frame fault wait|begin|locate|end <XrResult> [count]   fail the next frame calls, e.g. -2 (runtime failure)\n"
     "  record start <path> | record stop\n"
     "  replay start <path> | replay stop\n"
-    "  controller [oculus_touch|khr_simple|meta_touch_pro|meta_touch_plus]\n"
+    "  controller [oculus_touch|khr_simple|meta_touch_pro|meta_touch_plus|pico4_ultra]\n"
     "  hand left|right [controller|hand]  what tracks the hand; a tracked hand pinches with trigger/value, grabs with squeeze/value\n"
     "  gesture list | show <name>           the loaded gestures, a gesture's JSON (docs/hand-motion.md)\n"
     "  gesture check <file> | load <file|dir>   check a file here, or load files into the simulator\n"

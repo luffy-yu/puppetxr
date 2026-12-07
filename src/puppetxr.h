@@ -57,7 +57,7 @@ typedef long long          PUPPETXR_I64;
 extern "C" {
 #endif
 
-#define PUPPETXR_API_VERSION 4
+#define PUPPETXR_API_VERSION 5
 
 #define PUPPETXR_MAKE_VERSION(major, minor, patch) (((PUPPETXR_U32)(major) << 22) | ((PUPPETXR_U32)(minor) << 12) | (PUPPETXR_U32)(patch))
 #define PUPPETXR_VERSION_GET_MAJOR(version)     ((PUPPETXR_U32)(version) >> 22)
@@ -103,6 +103,7 @@ typedef enum PUPPETXR_Controller
     PUPPETXR_CONTROLLER_KHR_SIMPLE   = 1,
     PUPPETXR_CONTROLLER_META_TOUCH_PRO = 2,
     PUPPETXR_CONTROLLER_META_TOUCH_PLUS = 3, /* the default */
+    PUPPETXR_CONTROLLER_PICO4_ULTRA  = 4, /* API version 5 */
     PUPPETXR_CONTROLLER_MAX_ENUM     = 0x7fffffff
 } PUPPETXR_Controller;
 

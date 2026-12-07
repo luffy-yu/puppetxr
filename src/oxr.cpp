@@ -67,6 +67,10 @@ static const char* const oxr_profile_paths[(u32)OXR_Profile::Count] = {
     "/interaction_profiles/meta/touch_plus_controller",
     "/interaction_profiles/ext/hand_interaction_ext",
     "/interaction_profiles/ext/eye_gaze_interaction",
+    "/interaction_profiles/bytedance/pico4_controller",
+    "/interaction_profiles/bytedance/pico_ultra_controller_bd",
+    "/interaction_profiles/bytedance/pico_neo3_controller",
+    "/interaction_profiles/bytedance/pico_g3_controller",
 };
 
 #define L 1
@@ -74,8 +78,8 @@ static const char* const oxr_profile_paths[(u32)OXR_Profile::Count] = {
 #define LR 3
 
 static const OXR_ProfileComponent oxr_simple_components[] = {
-    { "/input/select/click",      OXR_SourceKind::FloatAsBool, SIM_Input::TriggerValue, SIM_HandPose::Grip, LR },
-    { "/input/select",            OXR_SourceKind::FloatAsBool, SIM_Input::TriggerValue, SIM_HandPose::Grip, LR },
+    { .path = "/input/select/click", .kind = OXR_SourceKind::FloatAsBool, .input = SIM_Input::TriggerValue, .pose = SIM_HandPose::Grip, .sides = LR, .threshold = 0.5f },
+    { .path = "/input/select",       .kind = OXR_SourceKind::FloatAsBool, .input = SIM_Input::TriggerValue, .pose = SIM_HandPose::Grip, .sides = LR, .threshold = 0.5f },
     { "/input/menu/click",        OXR_SourceKind::Bool,        SIM_Input::MenuClick,    SIM_HandPose::Grip, LR },
     { "/input/menu",              OXR_SourceKind::Bool,        SIM_Input::MenuClick,    SIM_HandPose::Grip, LR },
     { "/input/grip/pose",         OXR_SourceKind::Pose,        SIM_Input::Count,        SIM_HandPose::Grip, LR },
@@ -104,8 +108,8 @@ static const OXR_ProfileComponent oxr_simple_on_simple_components[] = {
     { "/output/haptic",           OXR_SourceKind::Haptic, SIM_Input::Count,       SIM_HandPose::Grip, LR },
 };
 
-// Every Touch generation shares these; the profile tables differ in what follows
-#define OXR_TOUCH_COMPONENTS                                                                                     \
+// Every Touch generation and the PICO controllers share these; the profile tables differ in what follows
+#define OXR_CONTROLLER_COMPONENTS                                                                                \
     { "/input/x/click",           OXR_SourceKind::Bool,   SIM_Input::XClick,          SIM_HandPose::Grip, L },   \
     { "/input/x",                 OXR_SourceKind::Bool,   SIM_Input::XClick,          SIM_HandPose::Grip, L },   \
     { "/input/x/touch",           OXR_SourceKind::Bool,   SIM_Input::XTouch,          SIM_HandPose::Grip, L },   \
@@ -132,7 +136,6 @@ static const OXR_ProfileComponent oxr_simple_on_simple_components[] = {
     { "/input/thumbstick/y",      OXR_SourceKind::Vec2Y,  SIM_Input::Thumbstick,      SIM_HandPose::Grip, LR },  \
     { "/input/thumbstick/click",  OXR_SourceKind::Bool,   SIM_Input::ThumbstickClick, SIM_HandPose::Grip, LR },  \
     { "/input/thumbstick/touch",  OXR_SourceKind::Bool,   SIM_Input::ThumbstickTouch, SIM_HandPose::Grip, LR },  \
-    { "/input/thumbrest/touch",   OXR_SourceKind::Bool,   SIM_Input::ThumbrestTouch,  SIM_HandPose::Grip, LR },  \
     { "/input/grip/pose",         OXR_SourceKind::Pose,   SIM_Input::Count,           SIM_HandPose::Grip, LR },  \
     { "/input/aim/pose",          OXR_SourceKind::Pose,   SIM_Input::Count,           SIM_HandPose::Aim,  LR },  \
     { "/input/grip",              OXR_SourceKind::Pose,   SIM_Input::Count,           SIM_HandPose::Grip, LR },  \
@@ -142,6 +145,10 @@ static const OXR_ProfileComponent oxr_simple_on_simple_components[] = {
     { "/input/palm_ext/pose",     OXR_SourceKind::Pose,   SIM_Input::Count,           SIM_HandPose::Palm, LR },  \
     { "/input/pinch_ext/pose",    OXR_SourceKind::Pose,   SIM_Input::Count,           SIM_HandPose::Pinch, LR }, \
     { "/input/poke_ext/pose",     OXR_SourceKind::Pose,   SIM_Input::Count,           SIM_HandPose::Poke, LR },  \
+
+#define OXR_TOUCH_COMPONENTS                                                                                     \
+    OXR_CONTROLLER_COMPONENTS                                                                                    \
+    { "/input/thumbrest/touch",   OXR_SourceKind::Bool,   SIM_Input::ThumbrestTouch,  SIM_HandPose::Grip, LR },  \
 
 // Each table serves the extension profile and its OpenXR 1.1 name; the registry decides which paths
 // are available on which
@@ -192,7 +199,17 @@ static const OXR_ProfileComponent oxr_touch_plus_components[] = {
     { "/output/haptic",                        OXR_SourceKind::Haptic, SIM_Input::Count,            SIM_HandPose::Grip, LR, SIM_HapticOutput::Main },
 };
 
+// The four PICO controller profiles. PICO's runtime turns the trigger and grip clicks on past 0.71
+// of their values, without hysteresis (measured on a PICO 4 Ultra, PICO OS 5.15.4)
+static const OXR_ProfileComponent oxr_pico_components[] = {
+    OXR_CONTROLLER_COMPONENTS
+    { .path = "/input/trigger/click", .kind = OXR_SourceKind::FloatAsBool, .input = SIM_Input::TriggerValue, .pose = SIM_HandPose::Grip, .sides = LR, .threshold = 0.71f },
+    { .path = "/input/squeeze/click", .kind = OXR_SourceKind::FloatAsBool, .input = SIM_Input::SqueezeValue, .pose = SIM_HandPose::Grip, .sides = LR, .threshold = 0.71f },
+    { "/output/haptic",           OXR_SourceKind::Haptic,      SIM_Input::Count,        SIM_HandPose::Grip, LR, SIM_HapticOutput::Main },
+};
+
 #undef OXR_TOUCH_COMPONENTS
+#undef OXR_CONTROLLER_COMPONENTS
 
 // A tracked hand pinches with trigger/value and grabs with squeeze/value (sim_hand_has_input)
 static const OXR_ProfileComponent oxr_hand_interaction_components[] = {
@@ -302,7 +319,9 @@ static b8 spec_binding_valid (const OXR_Instance* inst, const OXR_SpecProfile* p
 
 // The interaction profiles each simulated controller supports, preferred first. Every Touch
 // generation also serves the profiles of the ones before it and the simple profile, as Quest
-// runtimes do. A tracked hand serves the hand interaction profile and the simple one.
+// runtimes do. The PICO 4 Ultra serves its own profile, then the PICO 4's, the Neo 3's, the simple
+// one and the G3's, in the order PICO's runtime picks them. A tracked hand serves the hand
+// interaction profile and the simple one.
 static u32 hardware_profiles (SIM_Controller hardware, SIM_HandSource source, OXR_Profile* out_profiles)
 {
     if (source == SIM_HandSource::Hand)
@@ -335,6 +354,13 @@ static u32 hardware_profiles (SIM_Controller hardware, SIM_HandSource source, OX
         out_profiles[3] = OXR_Profile::Touch;
         out_profiles[4] = OXR_Profile::Simple;
         return 5;
+    case SIM_Controller::Pico4Ultra:
+        out_profiles[0] = OXR_Profile::PicoUltra;
+        out_profiles[1] = OXR_Profile::Pico4;
+        out_profiles[2] = OXR_Profile::PicoNeo3;
+        out_profiles[3] = OXR_Profile::Simple;
+        out_profiles[4] = OXR_Profile::PicoG3;
+        return 5;
     default:
         return 0;
     }
@@ -353,6 +379,11 @@ static SIM_Controller profile_hardware (OXR_Profile profile)
     case OXR_Profile::TouchPlus:
     case OXR_Profile::MetaTouchPlus:
         return SIM_Controller::MetaTouchPlus;
+    case OXR_Profile::Pico4:
+    case OXR_Profile::PicoUltra:
+    case OXR_Profile::PicoNeo3:
+    case OXR_Profile::PicoG3:
+        return SIM_Controller::Pico4Ultra;
     case OXR_Profile::Touch:
     case OXR_Profile::MetaQuest2:
     case OXR_Profile::HandInteraction:
@@ -414,6 +445,13 @@ static void profile_components (OXR_Profile profile, SIM_Controller hardware, SI
     case OXR_Profile::MetaTouchPlus:
         out_components = oxr_touch_plus_components;
         out_count      = ARRAY_SIZE(oxr_touch_plus_components);
+        return;
+    case OXR_Profile::Pico4:
+    case OXR_Profile::PicoUltra:
+    case OXR_Profile::PicoNeo3:
+    case OXR_Profile::PicoG3:
+        out_components = oxr_pico_components;
+        out_count      = ARRAY_SIZE(oxr_pico_components);
         return;
     default:
         return;
@@ -1054,7 +1092,7 @@ static Vec2 source_value (const SIM_Sim* sim, OXR_TopLevel side, const OXR_Profi
         scalar = raw.x;
         break;
     case OXR_SourceKind::FloatAsBool:
-        scalar = raw.x > 0.5f ? 1.0f : 0.0f;
+        scalar = raw.x > component->threshold ? 1.0f : 0.0f;
         break;
     case OXR_SourceKind::Float:
         scalar = raw.x;

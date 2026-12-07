@@ -1797,6 +1797,42 @@ TEST(Sim, meta_touch_pro_and_plus_inputs)
     EXPECT_EQ(sim_controller_slot_input(SIM_Controller::MetaTouchPro, SIM_Device::LeftHand, SIM_Slot::Menu), SIM_Input::MenuClick);
 }
 
+// The PICO 4 Ultra's controllers have Touch's buttons in Touch's places, as the PICO profiles bind
+// them (X, Y and menu on the left, A, B and the PICO button on the right), and no thumb rest or
+// proximity sensors; their trigger and grip clicks are read from the values
+TEST(Sim, pico4_ultra_controllers_have_the_inputs_of_the_pico_profiles)
+{
+    EXPECT_TRUE(cstr_equal(sim_controller_name(SIM_Controller::Pico4Ultra), "pico4_ultra"));
+    SIM_Controller parsed = SIM_Controller::Count;
+    EXPECT_TRUE(sim_controller_from_name("pico4_ultra", parsed));
+    EXPECT_EQ(parsed, SIM_Controller::Pico4Ultra);
+
+    const SIM_Input has[] = { SIM_Input::XClick, SIM_Input::XTouch, SIM_Input::YClick, SIM_Input::YTouch, SIM_Input::AClick, SIM_Input::ATouch, SIM_Input::BClick, SIM_Input::BTouch, SIM_Input::MenuClick, SIM_Input::SystemClick,
+                              SIM_Input::SqueezeValue, SIM_Input::TriggerValue, SIM_Input::TriggerTouch, SIM_Input::Thumbstick, SIM_Input::ThumbstickClick, SIM_Input::ThumbstickTouch };
+    for (const SIM_Input input : has)
+    {
+        EXPECT_TRUE(sim_controller_has_input(SIM_Controller::Pico4Ultra, input)) << sim_input_name(input);
+    }
+    const SIM_Input lacks[] = { SIM_Input::ThumbrestTouch, SIM_Input::SelectClick, SIM_Input::TriggerProximity, SIM_Input::ThumbProximity, SIM_Input::TriggerCurl, SIM_Input::TriggerSlide, SIM_Input::TriggerForce, SIM_Input::ThumbrestForce, SIM_Input::StylusForce };
+    for (const SIM_Input input : lacks)
+    {
+        EXPECT_FALSE(sim_controller_has_input(SIM_Controller::Pico4Ultra, input)) << sim_input_name(input);
+    }
+    EXPECT_TRUE(sim_hand_has_input(SIM_HandSource::Controller, SIM_Controller::Pico4Ultra, SIM_Device::LeftHand, SIM_Input::MenuClick));
+    EXPECT_FALSE(sim_hand_has_input(SIM_HandSource::Controller, SIM_Controller::Pico4Ultra, SIM_Device::LeftHand, SIM_Input::AClick));
+    EXPECT_FALSE(sim_hand_has_input(SIM_HandSource::Controller, SIM_Controller::Pico4Ultra, SIM_Device::RightHand, SIM_Input::XClick));
+    EXPECT_TRUE(sim_hand_has_input(SIM_HandSource::Controller, SIM_Controller::Pico4Ultra, SIM_Device::RightHand, SIM_Input::SystemClick));
+
+    const SIM_Device hands[2] = { SIM_Device::LeftHand, SIM_Device::RightHand };
+    for (const SIM_Device hand : hands)
+    {
+        for (u32 s = 0; s < (u32)SIM_Slot::Count; s++)
+        {
+            EXPECT_EQ(sim_controller_slot_input(SIM_Controller::Pico4Ultra, hand, (SIM_Slot)s), sim_controller_slot_input(SIM_Controller::MetaTouchPlus, hand, (SIM_Slot)s)) << (u32)hand << " " << s;
+        }
+    }
+}
+
 // With auto_touch, a touched trigger is near the finger and any touched thumb surface is near the thumb
 TEST(Sim, touch_implies_proximity)
 {
@@ -2512,6 +2548,46 @@ TEST(Sim, device_presets_set_the_headset_and_explicit_keys_win)
     EXPECT_EQ(config.view_width, 1000u) << "the file's own keys win, wherever the device is named";
     EXPECT_EQ(config.view_height, 1584u);
     EXPECT_STREQ(config.system_name, "Custom");
+}
+
+// The PICO 4 Ultra as PICO's runtime presents it to an app on the headset, measured on a PICO 4
+// Ultra Enterprise (PICO OS 5.15.4, runtime 2.2.0): its system name, the vendor id of Monado
+// that the runtime keeps, the eye size it recommends, one symmetric angle of 2 x 0.907541 rad on
+// every side of both eyes, the rates of XR_FB_display_refresh_rate and the controllers' aim
+// pose in their grip pose
+TEST(Sim, pico4ultra_preset_is_the_headset_as_its_runtime_reports_it)
+{
+    SIM_Config config = {};
+    sim_default_config(config);
+    const Pose touch_aim = config.aim_offset;
+    ASSERT_TRUE(sim_apply_device(config, "pico4ultra"));
+    EXPECT_STREQ(config.device, "pico4ultra");
+    EXPECT_STREQ(config.system_name, "PICO 4 Ultra Enterprise HMD");
+    EXPECT_EQ(config.vendor_id, 42u);
+    for (const u8 byte : config.headset_id)
+    {
+        EXPECT_EQ(byte, 0) << "XR_META_headset_id knows only Meta's headsets";
+    }
+    EXPECT_EQ(config.controller, SIM_Controller::Pico4Ultra);
+    EXPECT_EQ(config.view_width, 1920u);
+    EXPECT_EQ(config.view_height, 1920u);
+    EXPECT_NEAR(config.fov_degrees * 0.5f * zm::DEG_TO_RAD, 0.907541f, 1e-6f);
+    ASSERT_EQ(config.refresh_rates_count, 2u);
+    EXPECT_EQ(config.refresh_rates[0], 72.0f);
+    EXPECT_EQ(config.refresh_rates[1], 90.0f);
+    EXPECT_EQ(config.refresh_rate_hz, 90.0f) << "the rate PICO's runtime switches an app to";
+    const Pose pico_aim = { { -0.001588f, -0.039172f, -0.032815f }, { -0.292372f, 0.0f, 0.0f, 0.956305f } };
+    EXPECT_TRUE(zm::near(config.aim_offset, pico_aim, 1e-6f)) << "34 degrees below the grip";
+
+    ASSERT_TRUE(sim_apply_device(config, "quest3"));
+    EXPECT_EQ(config.vendor_id, 0x2833u);
+    EXPECT_EQ(config.fov_degrees, 90.0f) << "a Quest preset sets its own angle again";
+    EXPECT_TRUE(zm::equal(config.aim_offset, touch_aim)) << "and aims as Touch again";
+
+    sim_default_config(config);
+    ASSERT_TRUE(sim_parse_config(config, R"({ "views": { "fov_degrees": 80 }, "device": "pico4ultra" })"));
+    EXPECT_EQ(config.fov_degrees, 80.0f) << "the file's own keys win";
+    EXPECT_EQ(config.controller, SIM_Controller::Pico4Ultra);
 }
 
 TEST(Sim, device_from_the_environment_keeps_the_files_keys)
@@ -3505,7 +3581,7 @@ TEST(Sim, a_hand_shape_is_part_of_the_frame_state)
 TEST(Sim, every_slot_key_presses_the_button_the_welcome_overlay_names)
 {
     const SIM_Slot       slots[]       = { SIM_Slot::Trigger, SIM_Slot::Grip, SIM_Slot::Primary, SIM_Slot::Secondary, SIM_Slot::StickClick, SIM_Slot::Menu };
-    const SIM_Controller controllers[] = { SIM_Controller::OculusTouch, SIM_Controller::KhrSimple, SIM_Controller::MetaTouchPro, SIM_Controller::MetaTouchPlus };
+    const SIM_Controller controllers[] = { SIM_Controller::OculusTouch, SIM_Controller::KhrSimple, SIM_Controller::MetaTouchPro, SIM_Controller::MetaTouchPlus, SIM_Controller::Pico4Ultra };
     const char* const    profiles[]    = { "body", "stick", "hands", "head", "left", "right" };
     const struct { u8 modifiers; OS_Key key; } chords[] = { { 0, OS_Key::None }, { SIM_MOD_SHIFT, OS_Key::LeftShift }, { SIM_MOD_CTRL, OS_Key::LeftCtrl } };
     for (SIM_Controller controller : controllers)
@@ -3982,6 +4058,83 @@ TEST(Sim, controller_nodes_move_with_their_inputs)
             sim_set_input(sim, hand, click.input, { .value = { 1.0f, 0.0f } });
             EXPECT_GT(pose(click.node).position.z, 0.0008f) << click.node;
         }
+    }
+}
+
+namespace
+{
+Vec3 part_centre (const HeapModel& model, const char* name)
+{
+    const u32 index = model.part(name);
+    if (index >= model->parts_count)
+    {
+        ADD_FAILURE() << "no part " << name;
+        return {};
+    }
+    const SIM_ModelPart& part   = model->parts[index];
+    Vec3                 centre = {};
+    for (u32 v = part.vertices_first; v < part.vertices_first + part.vertices_count; v++)
+    {
+        centre = centre + model->positions[v];
+    }
+    return centre * (1.0f / (f32)part.vertices_count);
+}
+} // namespace
+
+// The PICO 4 Ultra's controller has a shape of its own, after PICO's product photos: its face lies
+// along the aim that PICO's runtime reports (the pico4ultra preset, 34 degrees off the handle), its
+// round trigger ahead of the handle under the face's round front. Its menu node is the right hand's
+// home button and the left hand's menu button, each where it sits rather than one mirroring the other
+TEST(Sim, pico4_ultra_controller_has_a_shape_of_its_own)
+{
+    SIM_Config config = {};
+    sim_default_config(config);
+    ASSERT_TRUE(sim_apply_device(config, "pico4ultra"));
+    const Vec3 aim_ahead = zm::rotate(config.aim_offset.orientation, Vec3{ 0.0f, 0.0f, -1.0f });
+    const Vec3 aim_up    = zm::rotate(config.aim_offset.orientation, Vec3{ 0.0f, 1.0f, 0.0f });
+
+    const HeapModel pico;
+    const HeapModel touch;
+    sim_controller_model(SIM_Controller::Pico4Ultra, SIM_Device::RightHand, *pico);
+    sim_controller_model(SIM_Controller::MetaTouchPlus, SIM_Device::RightHand, *touch);
+    EXPECT_NE(pico->parts[pico.part("body")].vertices_count, touch->parts[touch.part("body")].vertices_count) << "not Touch's shell";
+    EXPECT_FALSE(zm::near(pico.node("trigger")->pivot, touch.node("trigger")->pivot, 1e-3f)) << "nodes of its own";
+    for (const char* name : { "thumbstick", "primary", "secondary", "menu" })
+    {
+        EXPECT_GT(zm::dot(zm::normalize(pico.node(name)->travel), aim_up * -1.0f), 0.98f) << name << " sinks into a face along the aim";
+    }
+    const Vec3 trigger = part_centre(pico, "trigger");
+    EXPECT_GT(zm::dot(trigger, aim_ahead), 0.06f);
+    EXPECT_LT(trigger.y, -0.03f) << "ahead of the handle";
+
+    const HeapModel left;
+    sim_controller_model(SIM_Controller::Pico4Ultra, SIM_Device::LeftHand, *left);
+    const Vec3 home = part_centre(pico, "menu");
+    const Vec3 menu = part_centre(left, "menu");
+    EXPECT_GT(zm::length(menu - Vec3{ -home.x, home.y, home.z }), 0.01f) << "the left menu button is not the right home button mirrored";
+    EXPECT_GT(-menu.x, home.x + 0.01f) << "it sits further out";
+}
+
+TEST(Sim, pico4_ultra_nodes_move_with_their_inputs)
+{
+    SIM_Sim* sim = make_sim();
+    defer { sim_destroy(sim); };
+    sim_set_controller(sim, SIM_Controller::Pico4Ultra);
+    const HeapModel model;
+    for (const SIM_Device hand : { SIM_Device::LeftHand, SIM_Device::RightHand })
+    {
+        sim_controller_model(SIM_Controller::Pico4Ultra, hand, *model);
+        const auto pose = [&] (const char* name) { return sim_controller_node_pose(sim, hand, *model.node(name)); };
+        ASSERT_EQ(model->nodes_count, 6u);
+
+        // The trigger's face swings into the head about the trigger's top
+        const Vec3 trigger = part_centre(model, "trigger");
+        sim_set_input(sim, hand, SIM_Input::TriggerValue, { .value = { 1.0f, 0.0f } });
+        EXPECT_GT(zm::transform_point(pose("trigger"), trigger).y, trigger.y + 0.001f);
+
+        // The grip button sinks into the handle from its inner side
+        sim_set_input(sim, hand, SIM_Input::SqueezeValue, { .value = { 1.0f, 0.0f } });
+        EXPECT_GT(pose("squeeze").position.x * (hand == SIM_Device::LeftHand ? -1.0f : 1.0f), 0.001f);
     }
 }
 

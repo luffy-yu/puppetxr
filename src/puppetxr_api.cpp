@@ -429,7 +429,7 @@ static PUPPETXR_Result api_get_controller (PUPPETXR_Controller* out_controller)
 
 static PUPPETXR_Result api_set_controller (PUPPETXR_Controller controller)
 {
-    if (controller != PUPPETXR_CONTROLLER_OCULUS_TOUCH && controller != PUPPETXR_CONTROLLER_KHR_SIMPLE && controller != PUPPETXR_CONTROLLER_META_TOUCH_PRO && controller != PUPPETXR_CONTROLLER_META_TOUCH_PLUS)
+    if (controller != PUPPETXR_CONTROLLER_OCULUS_TOUCH && controller != PUPPETXR_CONTROLLER_KHR_SIMPLE && controller != PUPPETXR_CONTROLLER_META_TOUCH_PRO && controller != PUPPETXR_CONTROLLER_META_TOUCH_PLUS && controller != PUPPETXR_CONTROLLER_PICO4_ULTRA)
     {
         return PUPPETXR_ERROR_INVALID_ARGUMENT;
     }
@@ -3493,6 +3493,7 @@ static usize api_table_size (u32 version)
     case 3:
         return offsetof(PUPPETXR_Api, get_gesture_state) + sizeof(void*);
     case 4:
+    case 5: // a controller value, no function
         return offsetof(PUPPETXR_Api, point_hand_at) + sizeof(void*);
     default:
         return 0;

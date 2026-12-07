@@ -34,8 +34,18 @@ Motion recorder APK (`tools/recorder/build_apk.sh`, docs/recorder.md):
 - [ ] measure the pinch in `XR_FB_hand_tracking_aim` that a Quest 3 reports to an app on OVRPlugin: it left it at 0 for the recorder, a plain OpenXR app (docs/recorder.md, On a Quest 3), and puppetxr reports it to every app as OVRPlugin has no other (`oxr_xrLocateHandJointsEXT`)
 - [ ] on a Quest 3: `build_apk.sh --run` starts it in the headset with passthrough, the panel ahead; poking RECORD with the index tip records a step and `pull.sh` fetches takes that parse, with both hands, the aim state and the data source; a `push_protocol.sh` protocol replaces the built-in one at the next start. The recorder has only run on puppetxr so far
 
+PICO 4 Ultra (`pico4ultra`, `pico4_ultra`; docs/config.md "Device presets", docs/openxr.md "Actions"). Measured with
+an OpenXR app on a PICO 4 Ultra Enterprise (PICO OS 5.15.4, runtime 2.2.0):
+- [ ] whether PICO's runtime has a thumbstick dead zone: in a minute of circles and releases with the controllers
+  in hand no deflection shorter than 0.18 reached the app; puppetxr reports the stick as the keys and mouse set
+  it. Log `thumbstick` while each stick is pushed slowly from the center; done when a test reads a deflection
+  inside the zone as zero on `pico4_ultra`, or the zone is ruled out
+- [ ] the consumer PICO 4 Ultra's system name; the preset reports the Enterprise's, `PICO 4 Ultra Enterprise HMD`
+
 GPUs:
-- [ ] an NVIDIA GPU (only AMD and software renderers so far): the test suite, hello_xr on Vulkan, OpenGL, D3D11, D3D12
+- [ ] an NVIDIA GPU: the test suite passes on an RTX 3090 (Windows 11, driver 610.88) but for
+  `Apis/OxrGLTest.sessions_are_created_on_a_thread_without_a_current_context/OpenGL` (the WGL item in step 10) and
+  without the real window tests; those, and hello_xr on Vulkan, OpenGL, D3D11, D3D12, are left
 
 ## 7. mirror window + controls + ImGui
 - [ ] every backend's real-window test asserts a present, as `OxrMetalRealWindowTest` and `OxrVulkanRealWindowTest.the_mirror_presents_at_most_at_the_display_rate` do: the GL and D3D ones check only the composite or the swapchain (`tests_oxr.cpp`, `window_presented_ns`); a Metal mirror without a swapchain went unnoticed that way
@@ -43,6 +53,21 @@ GPUs:
 ## 8b. Devices, controls, hands and props
 - [ ] mouse wheel scales the strength of key-held analog inputs
 - [ ] more controllers through the slot table, Valve Index and HTC Vive first: a secondary axis slot for trackpads, finger curls and force
+- [ ] tracked hands as PICO's runtime drives them: with its controllers down, PICO OS 5.15.4 drives an app's
+  `pico4_controller`, `pico_neo3_controller` and `khr/simple_controller` bindings from the hands, in that order and
+  never Touch's (their grip and aim poses stay inactive), and reports `ext/hand_interaction_ext` as the current
+  profile even to an app that suggested no bindings for it. With the controllers in hand, an app that suggests
+  both `pico4_controller` and `ext/hand_interaction_ext` gets `pico4_controller` as the current profile, yet its
+  grip and aim pose actions inactive and the hand profile's pinch and grasp active. Decide what the `pico4ultra`
+  preset emulates of it; the spec allows only a suggested profile
+- [ ] PICO's runtime accepts bindings the registry lacks: `thumbrest/touch` on `pico4_controller` and
+  `pico_neo3_controller` (inactive with the controllers in hand), `menu/click` on the right hand of
+  `pico4_controller` (active), `trackpad` on `pico_g3_controller`; puppetxr refuses them and with them the app's
+  whole suggestion, as it did OVRPlugin's Touch Plus paths. Add them to `oxr_binding_aliases` once an app or
+  PICO's SDKs are seen binding them
+- [ ] a preset offering only its runtime's extensions: PICO OS 5.15.4 offers 69 (no `XR_FB_hand_tracking_aim`,
+  `XR_FB_render_model` or `XR_META_*`; `XR_BD_*` spatial sensing and body tracking, `XR_EXT_user_presence`,
+  `XR_EXT_frame_synthesis`), puppetxr the same set for every preset. Decide whether a preset narrows it
 - [ ] keyboard tracking checked against a device that tracks keyboards: whether the remote query bit finds the local keyboard, the name and size Meta reports, whether the keyboard space is lost while the cameras do not see it
 - [ ] render models: a way to move a put down controller (puppetxrctl, C API, UI)
 - [ ] hands: a hand scale override is reported but does not scale the joints; `ready_ext` and action states of a hand outside the cone stay active
@@ -67,7 +92,8 @@ Ordered: real takes first, then the model fitted to them, then gestures.
 - [ ] gesture paths beyond `to` and `home`: `circle`, `twist`, `shake`, `swing`, `curve`, `throw` (docs/hand-motion.md, Throw), and solved shapes (`around` a handle, ball or dial)
 - [ ] gestures on controllers: paths move the grip (anchor `tip` for poking), strengths set trigger and squeeze, a step's `inputs` (docs/hand-motion.md, Controllers)
 - [ ] noise: jitter, tremor, sloppiness, dropouts, fitted to the takes, seeded
-- [ ] hand aim of headsets other than Meta's (`hands.aim`, docs/hand-motion.md, Aim): record `aim_wrist_only_*` and `aim_hand_only_*` (protocol in docs/recorder.md, On a Quest 3) on another standalone headset with hand tracking, fit the `pivot` model and add a preset with the values; built-in protocol steps for them so anyone can measure a headset
+- [ ] hand aim of headsets other than Meta's (`hands.aim`, docs/hand-motion.md, Aim): record `aim_wrist_only_*` and `aim_hand_only_*` (protocol in docs/recorder.md, On a Quest 3) on another standalone headset with hand tracking, fit the `pivot` model and add a preset with the values; built-in protocol steps for them so anyone can measure a headset. The PICO 4 Ultra is first: `pico4ultra` aims as a Quest 3, and PICO's runtime has no `XR_FB_hand_tracking_aim`, so its aim is `XR_EXT_hand_interaction`'s aim pose
+- [ ] the recorder on a PICO 4 Ultra: PICO OS 5.15.4 takes the Khronos loader (its runtime provides both broker authorities and `/vendor/etc/openxr/1/active_runtime.json`) and runs a session without the headset worn; the manifest needs PICO's entries (`pvr.app.type` `vr`, hand tracking), and `build_apk.sh` runs on Linux and macOS only, though the SDK's Windows NDK, `aapt2`, `zipalign` and `apksigner` build such an APK with a zip step of its own. Done when `build_apk.sh --run` records takes on the PICO that `pull.sh` fetches
 - [ ] whether a Quest 3 smooths or delays its hand aim ray behind the joints: a take of fast flicks; the pivot model has none
 - [ ] recordings hold the joint rotations and strengths of each tracked hand: `REC_FORMAT_VERSION` 8 with a reader; versions 1 to 7 still read
 - [ ] gesture events for observed edges (a pinch strength crossing 0.5 up and down, tracking lost and found) (docs/hand-motion.md, Control API and CLI)
@@ -115,7 +141,7 @@ CTS results (1.1.63, non-interactive, `-H -T`, 2026-11-24 on an AMD Radeon RX 67
 OpenGL and OpenGL ES (native backend over the app's share group, GL 3.3 core and ES 3.0; Godot compatibility renderer):
 - [ ] MSL validated at build time where Xcode's `metal` compiler is found (`xcrun -f metal`), as glslangValidator and dxc check the other variants: `cmake/shaders.cmake` writes the text with the prelude `render_metal.mm` prepends and runs `xcrun metal -std=metal2.3 -fsyntax-only` on it. Today a dialect mistake shows up only in `RenderTest.every_shader_makes_a_pipeline/Metal`. Done when a broken MSL macro fails a macOS build with Xcode
 - [ ] GLES depth readback (ES 3.0 reads colour only); cube array swapchains on GL (samplerCubeArray variant)
-- [ ] Intel HD Graphics 620 on Windows 10 (driver of its Vulkan 1.3.215): `Apis/OxrGLTest.sessions_are_created_on_a_thread_without_a_current_context/OpenGL` fails, `wglCreateContextAttribsARB` returns no context when sharing with the app's context from a thread on which only `begin_wgl_bootstrap`'s legacy context is current (`render_gl.cpp`, `create_wgl_context`). The CTS multithreading test creates sessions this way. Start by creating the shared context while no context is current, or on a hidden window of our own with the app's pixel format. Done when the test passes on that GPU
+- [ ] Intel HD Graphics 620 on Windows 10 (driver of its Vulkan 1.3.215) and an NVIDIA RTX 3090 on Windows 11 (driver 610.88): `Apis/OxrGLTest.sessions_are_created_on_a_thread_without_a_current_context/OpenGL` fails, `wglCreateContextAttribsARB` returns no context when sharing with the app's context from a thread on which only `begin_wgl_bootstrap`'s legacy context is current (`render_gl.cpp`, `create_wgl_context`). The CTS multithreading test creates sessions this way. Start by creating the shared context while no context is current, or on a hidden window of our own with the app's pixel format. Done when the test passes on those GPUs
 - [ ] CI with an X server that has GLX and XFree86-VidMode for cts_opengl (Xorg dummy driver)
 - [ ] show the offered graphics APIs (and disabled extensions) in the UI, `puppetxrctl status` and the C API status
 - [ ] an EGL app with a window (X11 and Wayland) to test the EGL mirror path with; only GLX is tested with an app

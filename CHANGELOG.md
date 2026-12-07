@@ -7,6 +7,8 @@ config start with **Breaking:**.
 
 ## Unreleased
 
+- PICO 4 Ultra: the `pico4ultra` headset preset (`device`, `PUPPETXR_DEVICE`) is the headset as PICO's runtime presents it to an app on it, measured on a PICO 4 Ultra Enterprise: its system name, vendor id 42, 1920 x 1920 per eye, 104 degrees on both axes of both eyes, 72 and 90 Hz. Its controllers (`"controller": "pico4_ultra"`, the Controllers section, `puppetxrctl controller pico4_ultra`) serve PICO's profiles in the order PICO's runtime picks them, `bytedance/pico_ultra_controller_bd` (with `XR_BD_ultra_controller_interaction`), `pico4_controller`, `pico_neo3_controller`, `khr/simple_controller` and `pico_g3_controller` (`XR_BD_controller_interaction`), so apps that bind only PICO's profiles get input; their trigger and grip click past 0.71 and they aim 34 degrees below the grip, as on the headset; their render model is their own shape, after PICO's product photos. C API version 5 adds `PUPPETXR_CONTROLLER_PICO4_ULTRA`.
+- A device preset sets the field of view too (`views.fov_degrees` still wins); the Quests keep 90 degrees.
 - A logo: in the README, and as the mirror window's icon on Windows and X11.
 - Arch Linux packages in the AUR: `puppetxr`, `puppetxr-bin` and `puppetxr-git`; the README lists how to install on each platform.
 - Fixed: a tracked hand aimed like a Touch controller, so `puppetxrctl point` bent the hand back with its palm towards the person (#28). It now aims as a Quest 3 does, measured with the recorder: from about the shoulder through a point in front of the palm, the wrist adding a little (`hands.aim`, `docs/hand-motion.md`, Aim). Apps that draw a hand ray see it start and point elsewhere.

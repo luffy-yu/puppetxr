@@ -31,8 +31,10 @@ Agents working on this repository: read `AGENTS.md`.
 ## Features
 
 - Linux, Windows and macOS; Vulkan (on macOS through MoltenVK), OpenGL, OpenGL ES, D3D11, D3D12, Metal
-- Headset presets: Quest 3 (default), Quest 3S, Quest 2, Quest Pro
-- Controllers: Meta Touch Plus, Touch Pro, Oculus Touch, KHR simple; hand tracking with
+- Headset presets: Quest 3 (default), Quest 3S, Quest 2, Quest Pro, and PICO 4 Ultra as PICO's
+  runtime presents it on the headset (eye size, field of view, refresh rates), measured on one
+- Controllers: Meta Touch Plus, Touch Pro, Oculus Touch, PICO 4 Ultra (PICO's controller profiles
+  as its runtime gives them, measured on the headset), KHR simple; hand tracking with
   pinch, grab and microgestures, and the hand ray a Quest 3 casts from the shoulder through the
   hand, measured on the headset; `puppetxrctl point` aims either at a spot of a screenshot
 - Body tracking (Meta's full body, fidelity, calibration): a skeleton in Meta's joint axes that
@@ -53,7 +55,7 @@ Agents working on this repository: read `AGENTS.md`.
   OVRPlugin and answers as it expects (`docs/config.md`, Known modules)
 - Works from editors' play modes: PuppetXR's window comes in front with Unreal's VR Preview and
   goes when it stops
-- 109 extensions, list in `docs/extensions.md`
+- 111 extensions, list in `docs/extensions.md`
 - ImGui panels in the mirror window for devices, inputs, clock, room, recording and performance (frame rate and a frame time graph)
 - An OpenXR API trace of every call with its arguments and results (`PUPPETXR_TRACE`)
 - A C API (`src/puppetxr.h`) for tests and tools

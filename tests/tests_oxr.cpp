@@ -3387,6 +3387,7 @@ TEST_F(OxrMetaControllerTest, every_input_of_each_hand_reaches_its_own_profile)
         { SIM_Controller::MetaTouchPro,  "/interaction_profiles/meta/touch_pro_controller" },
         { SIM_Controller::MetaTouchPlus, "/interaction_profiles/meta/touch_plus_controller" },
         { SIM_Controller::KhrSimple,     "/interaction_profiles/khr/simple_controller" },
+        { SIM_Controller::Pico4Ultra,    "/interaction_profiles/bytedance/pico4_controller" },
     };
     const SIM_Device devices[2] = { SIM_Device::LeftHand, SIM_Device::RightHand };
     const char*      sides[2]   = { "left", "right" };
@@ -3593,6 +3594,313 @@ TEST_F(OxrMetaControllerTest, automation_selects_meta_hardware)
     EXPECT_EQ(sim_get_controller(sim), SIM_Controller::MetaTouchPlus);
     EXPECT_EQ(set_active(session, path("/interaction_profiles/oculus/touch_controller"), hands[0], XR_TRUE), XR_SUCCESS);
     EXPECT_EQ(sim_get_controller(sim), SIM_Controller::OculusTouch);
+}
+
+//
+// PICO controllers: XR_BD_controller_interaction (core in 1.1), XR_BD_ultra_controller_interaction
+//
+
+namespace
+{
+struct OxrPicoControllerTest : OxrMetaControllerTest
+{
+    OxrPicoControllerTest ()
+    {
+        more_extensions[more_extensions_count++] = XR_BD_ULTRA_CONTROLLER_INTERACTION_EXTENSION_NAME;
+    }
+};
+} // namespace
+
+TEST_F(OxrTest, pico_profiles_need_openxr_1_1_or_their_extension)
+{
+    const char* extensions[] = { XR_MND_HEADLESS_EXTENSION_NAME };
+    ASSERT_EQ(create_instance(extensions, 1, XR_API_VERSION_1_0), XR_SUCCESS);
+    XrActionSet                 set      = XR_NULL_HANDLE;
+    const XrActionSetCreateInfo set_info = { .type = XR_TYPE_ACTION_SET_CREATE_INFO, .actionSetName = "set", .localizedActionSetName = "Set", .priority = 0 };
+    ASSERT_EQ(xr.xrCreateActionSet(instance, &set_info, &set), XR_SUCCESS);
+    XrAction                 pose        = XR_NULL_HANDLE;
+    const XrActionCreateInfo action_info = { .type = XR_TYPE_ACTION_CREATE_INFO, .actionName = "pose", .actionType = XR_ACTION_TYPE_POSE_INPUT, .localizedActionName = "Pose" };
+    ASSERT_EQ(xr.xrCreateAction(set, &action_info, &pose), XR_SUCCESS);
+
+    const XrActionSuggestedBinding       binding   = { pose, path("/user/hand/left/input/grip/pose") };
+    XrInteractionProfileSuggestedBinding suggested = { .type = XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING, .countSuggestedBindings = 1, .suggestedBindings = &binding };
+    for (const char* profile : { "/interaction_profiles/bytedance/pico4_controller", "/interaction_profiles/bytedance/pico_neo3_controller", "/interaction_profiles/bytedance/pico_g3_controller", "/interaction_profiles/bytedance/pico_ultra_controller_bd" })
+    {
+        suggested.interactionProfile = path(profile);
+        EXPECT_EQ(xr.xrSuggestInteractionProfileBindings(instance, &suggested), XR_ERROR_PATH_UNSUPPORTED) << profile;
+    }
+}
+
+TEST_F(OxrTest, pico4_profile_on_openxr_1_0_comes_with_its_extension)
+{
+    const char* extensions[] = { XR_MND_HEADLESS_EXTENSION_NAME, XR_BD_CONTROLLER_INTERACTION_EXTENSION_NAME };
+    ASSERT_EQ(create_instance(extensions, 2, XR_API_VERSION_1_0), XR_SUCCESS);
+    XrActionSet                 set      = XR_NULL_HANDLE;
+    const XrActionSetCreateInfo set_info = { .type = XR_TYPE_ACTION_SET_CREATE_INFO, .actionSetName = "set", .localizedActionSetName = "Set", .priority = 0 };
+    ASSERT_EQ(xr.xrCreateActionSet(instance, &set_info, &set), XR_SUCCESS);
+    XrAction                 pose        = XR_NULL_HANDLE;
+    const XrActionCreateInfo action_info = { .type = XR_TYPE_ACTION_CREATE_INFO, .actionName = "pose", .actionType = XR_ACTION_TYPE_POSE_INPUT, .localizedActionName = "Pose" };
+    ASSERT_EQ(xr.xrCreateAction(set, &action_info, &pose), XR_SUCCESS);
+
+    XrActionSuggestedBinding             binding   = { pose, path("/user/hand/left/input/grip/pose") };
+    XrInteractionProfileSuggestedBinding suggested = { .type = XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING, .interactionProfile = path("/interaction_profiles/bytedance/pico4_controller"), .countSuggestedBindings = 1, .suggestedBindings = &binding };
+    EXPECT_EQ(xr.xrSuggestInteractionProfileBindings(instance, &suggested), XR_SUCCESS);
+    binding.binding = path("/user/hand/left/input/grip_surface/pose");
+    EXPECT_EQ(xr.xrSuggestInteractionProfileBindings(instance, &suggested), XR_ERROR_PATH_UNSUPPORTED) << "grip_surface is 1.1's";
+    binding.binding = path("/user/hand/left/input/grip/pose");
+    for (const char* profile : { "/interaction_profiles/bytedance/pico_neo3_controller", "/interaction_profiles/bytedance/pico_g3_controller" })
+    {
+        suggested.interactionProfile = path(profile);
+        EXPECT_EQ(xr.xrSuggestInteractionProfileBindings(instance, &suggested), XR_SUCCESS) << profile << " comes with the same extension";
+    }
+    suggested.interactionProfile = path("/interaction_profiles/bytedance/pico_ultra_controller_bd");
+    EXPECT_EQ(xr.xrSuggestInteractionProfileBindings(instance, &suggested), XR_ERROR_PATH_UNSUPPORTED) << "the Ultra profile needs its own extension";
+}
+
+// PICO's runtime gives a PICO 4 Ultra's controllers the pico4_controller profile (PICO OS 5.15.4
+// has no XR_BD_ultra_controller_interaction). The trigger and grip clicks turn on past 0.71 of
+// their values, where the runtime turned them on; an app's Touch bindings are not used while it
+// has PICO ones
+TEST_F(OxrPicoControllerTest, pico4_profile_reads_the_pico_4_ultra_controllers)
+{
+    const XrAction trigger_click = make_action("trigger_click", XR_ACTION_TYPE_BOOLEAN_INPUT);
+    const XrAction squeeze       = make_action("squeeze", XR_ACTION_TYPE_FLOAT_INPUT);
+    const XrAction squeeze_click = make_action("squeeze_click", XR_ACTION_TYPE_BOOLEAN_INPUT);
+    const XrAction menu          = make_action("menu", XR_ACTION_TYPE_BOOLEAN_INPUT);
+    const XrActionSuggestedBinding pico[] = {
+        { trigger,       path("/user/hand/right/input/trigger/value") },
+        { trigger_click, path("/user/hand/right/input/trigger/click") },
+        { squeeze,       path("/user/hand/right/input/squeeze/value") },
+        { squeeze_click, path("/user/hand/right/input/squeeze/click") },
+        { click,         path("/user/hand/right/input/a/click") },
+        { stick,         path("/user/hand/right/input/thumbstick") },
+        { menu,          path("/user/hand/left/input/menu/click") },
+        { grip,          path("/user/hand/right/input/grip/pose") },
+        { haptic,        path("/user/hand/right/output/haptic") },
+    };
+    ASSERT_EQ(suggest("/interaction_profiles/bytedance/pico4_controller", pico, ARRAY_SIZE(pico)), XR_SUCCESS);
+    suggest_touch_bindings();
+    attach();
+    begin_session();
+
+    SIM_Sim* sim = oxr_get_sim();
+    sim_set_controller(sim, SIM_Controller::Pico4Ultra);
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::TriggerValue, { .value = { 0.7f, 0.0f } });
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::SqueezeValue, { .value = { 0.7f, 0.0f } });
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::AClick, { .value = { 1.0f, 0.0f } });
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::Thumbstick, { .value = { 0.3f, -0.2f } });
+    sim_set_input(sim, SIM_Device::LeftHand, SIM_Input::MenuClick, { .value = { 1.0f, 0.0f } });
+    frame();
+    ASSERT_EQ(sync(), XR_SUCCESS);
+    EXPECT_EQ(current_profile(), path("/interaction_profiles/bytedance/pico4_controller"));
+    EXPECT_FLOAT_EQ(float_state(trigger, hands[1]).currentState, 0.7f);
+    EXPECT_FALSE(bool_state(trigger_click, hands[1]).currentState);
+    EXPECT_FLOAT_EQ(float_state(squeeze, hands[1]).currentState, 0.7f);
+    EXPECT_FALSE(bool_state(squeeze_click, hands[1]).currentState);
+    EXPECT_TRUE(bool_state(click, hands[1]).currentState);
+    EXPECT_TRUE(bool_state(menu, hands[0]).currentState);
+    XrActionStateVector2f      vector      = { .type = XR_TYPE_ACTION_STATE_VECTOR2F };
+    const XrActionStateGetInfo vector_info = { .type = XR_TYPE_ACTION_STATE_GET_INFO, .action = stick, .subactionPath = hands[1] };
+    ASSERT_EQ(xr.xrGetActionStateVector2f(session, &vector_info, &vector), XR_SUCCESS);
+    EXPECT_FLOAT_EQ(vector.currentState.x, 0.3f);
+    EXPECT_FLOAT_EQ(vector.currentState.y, -0.2f);
+
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::TriggerValue, { .value = { 0.72f, 0.0f } });
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::SqueezeValue, { .value = { 0.72f, 0.0f } });
+    frame();
+    ASSERT_EQ(sync(), XR_SUCCESS);
+    EXPECT_TRUE(bool_state(trigger_click, hands[1]).currentState);
+    EXPECT_TRUE(bool_state(squeeze_click, hands[1]).currentState);
+
+    const XrHapticVibration  vibration = { .type = XR_TYPE_HAPTIC_VIBRATION, .duration = 50000000, .frequency = XR_FREQUENCY_UNSPECIFIED, .amplitude = 0.5f };
+    const XrHapticActionInfo info      = { .type = XR_TYPE_HAPTIC_ACTION_INFO, .action = haptic, .subactionPath = hands[1] };
+    EXPECT_EQ(xr.xrApplyHapticFeedback(session, &info, (const XrHapticBaseHeader*)&vibration), XR_SUCCESS);
+    EXPECT_TRUE(sim_get_haptic(sim, SIM_Device::RightHand, SIM_HapticOutput::Main).active);
+
+    // Touch hardware serves no PICO profile, so the app's Touch bindings take over
+    sim_set_controller(sim, SIM_Controller::MetaTouchPlus);
+    frame();
+    ASSERT_EQ(sync(), XR_SUCCESS);
+    EXPECT_EQ(current_profile(), path("/interaction_profiles/oculus/touch_controller"));
+    EXPECT_FALSE(bool_state(squeeze_click, hands[1]).isActive);
+}
+
+// XR_BD_ultra_controller_interaction names the PICO 4 Ultra's own profile; an app that enables it and
+// suggests both gets it before pico4_controller, as Touch Plus goes before Touch
+TEST_F(OxrPicoControllerTest, ultra_profile_goes_before_pico4_with_its_extension)
+{
+    const XrActionSuggestedBinding ultra[] = {
+        { trigger, path("/user/hand/right/input/trigger/value") },
+        { grip,    path("/user/hand/right/input/grip_surface/pose") },
+    };
+    ASSERT_EQ(suggest("/interaction_profiles/bytedance/pico_ultra_controller_bd", ultra, ARRAY_SIZE(ultra)), XR_SUCCESS);
+    const XrActionSuggestedBinding pico4[] = { { trigger, path("/user/hand/right/input/trigger/value") } };
+    ASSERT_EQ(suggest("/interaction_profiles/bytedance/pico4_controller", pico4, ARRAY_SIZE(pico4)), XR_SUCCESS);
+    attach();
+    begin_session();
+    SIM_Sim* sim = oxr_get_sim();
+    sim_set_controller(sim, SIM_Controller::Pico4Ultra);
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::TriggerValue, { .value = { 0.7f, 0.0f } });
+    frame();
+    ASSERT_EQ(sync(), XR_SUCCESS);
+    EXPECT_EQ(current_profile(), path("/interaction_profiles/bytedance/pico_ultra_controller_bd"));
+    EXPECT_FLOAT_EQ(float_state(trigger, hands[1]).currentState, 0.7f);
+}
+
+// After pico4_controller, PICO's runtime gives a PICO 4 Ultra's controllers pico_neo3_controller,
+// then khr/simple_controller, then pico_g3_controller, and no other profile (PICO OS 5.15.4, an
+// app suggesting each alone and one fewer per run)
+TEST_F(OxrPicoControllerTest, neo3_profile_goes_before_simple_and_g3)
+{
+    const XrActionSuggestedBinding value[]  = { { trigger, path("/user/hand/right/input/trigger/value") } };
+    const XrActionSuggestedBinding select[] = { { click, path("/user/hand/right/input/select/click") } };
+    ASSERT_EQ(suggest("/interaction_profiles/bytedance/pico_g3_controller", value, ARRAY_SIZE(value)), XR_SUCCESS);
+    ASSERT_EQ(suggest("/interaction_profiles/khr/simple_controller", select, ARRAY_SIZE(select)), XR_SUCCESS);
+    ASSERT_EQ(suggest("/interaction_profiles/bytedance/pico_neo3_controller", value, ARRAY_SIZE(value)), XR_SUCCESS);
+    attach();
+    begin_session();
+    SIM_Sim* sim = oxr_get_sim();
+    sim_set_controller(sim, SIM_Controller::Pico4Ultra);
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::TriggerValue, { .value = { 0.3f, 0.0f } });
+    frame();
+    ASSERT_EQ(sync(), XR_SUCCESS);
+    EXPECT_EQ(current_profile(), path("/interaction_profiles/bytedance/pico_neo3_controller"));
+    EXPECT_FLOAT_EQ(float_state(trigger, hands[1]).currentState, 0.3f);
+}
+
+TEST_F(OxrPicoControllerTest, simple_profile_goes_before_g3)
+{
+    const XrActionSuggestedBinding value[]  = { { trigger, path("/user/hand/right/input/trigger/value") } };
+    const XrActionSuggestedBinding select[] = { { click, path("/user/hand/right/input/select/click") } };
+    ASSERT_EQ(suggest("/interaction_profiles/bytedance/pico_g3_controller", value, ARRAY_SIZE(value)), XR_SUCCESS);
+    ASSERT_EQ(suggest("/interaction_profiles/khr/simple_controller", select, ARRAY_SIZE(select)), XR_SUCCESS);
+    attach();
+    begin_session();
+    sim_set_controller(oxr_get_sim(), SIM_Controller::Pico4Ultra);
+    frame();
+    ASSERT_EQ(sync(), XR_SUCCESS);
+    EXPECT_EQ(current_profile(), path("/interaction_profiles/khr/simple_controller"));
+    EXPECT_FALSE(float_state(trigger, hands[1]).isActive);
+}
+
+// pico_g3_controller has a trigger, a menu button and a thumbstick without touch; on a PICO 4 Ultra
+// the menu button is the left controller's
+TEST_F(OxrPicoControllerTest, g3_profile_reads_trigger_menu_and_thumbstick)
+{
+    const XrAction trigger_click = make_action("trigger_click", XR_ACTION_TYPE_BOOLEAN_INPUT);
+    const XrAction menu          = make_action("menu", XR_ACTION_TYPE_BOOLEAN_INPUT);
+    const XrActionSuggestedBinding g3[] = {
+        { trigger,       path("/user/hand/right/input/trigger/value") },
+        { trigger_click, path("/user/hand/right/input/trigger/click") },
+        { stick,         path("/user/hand/right/input/thumbstick") },
+        { click,         path("/user/hand/right/input/thumbstick/click") },
+        { menu,          path("/user/hand/left/input/menu/click") },
+        { grip,          path("/user/hand/right/input/grip/pose") },
+    };
+    ASSERT_EQ(suggest("/interaction_profiles/bytedance/pico_g3_controller", g3, ARRAY_SIZE(g3)), XR_SUCCESS);
+    const XrActionSuggestedBinding touch = { click, path("/user/hand/right/input/thumbstick/touch") };
+    EXPECT_EQ(suggest("/interaction_profiles/bytedance/pico_g3_controller", &touch, 1), XR_ERROR_PATH_UNSUPPORTED);
+    attach();
+    begin_session();
+    SIM_Sim* sim = oxr_get_sim();
+    sim_set_controller(sim, SIM_Controller::Pico4Ultra);
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::TriggerValue, { .value = { 0.8f, 0.0f } });
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::ThumbstickClick, { .value = { 1.0f, 0.0f } });
+    sim_set_input(sim, SIM_Device::RightHand, SIM_Input::Thumbstick, { .value = { -0.4f, 0.5f } });
+    sim_set_input(sim, SIM_Device::LeftHand, SIM_Input::MenuClick, { .value = { 1.0f, 0.0f } });
+    frame();
+    ASSERT_EQ(sync(), XR_SUCCESS);
+    EXPECT_EQ(current_profile(), path("/interaction_profiles/bytedance/pico_g3_controller"));
+    EXPECT_FLOAT_EQ(float_state(trigger, hands[1]).currentState, 0.8f);
+    EXPECT_TRUE(bool_state(trigger_click, hands[1]).currentState);
+    EXPECT_TRUE(bool_state(click, hands[1]).currentState);
+    EXPECT_TRUE(bool_state(menu, hands[0]).currentState);
+    XrActionStateVector2f      vector      = { .type = XR_TYPE_ACTION_STATE_VECTOR2F };
+    const XrActionStateGetInfo vector_info = { .type = XR_TYPE_ACTION_STATE_GET_INFO, .action = stick, .subactionPath = hands[1] };
+    ASSERT_EQ(xr.xrGetActionStateVector2f(session, &vector_info, &vector), XR_SUCCESS);
+    EXPECT_FLOAT_EQ(vector.currentState.x, -0.4f);
+    EXPECT_FLOAT_EQ(vector.currentState.y, 0.5f);
+}
+
+// XR_EXT_conformance_automation activating a PICO profile selects the PICO 4 Ultra's controllers
+TEST_F(OxrPicoControllerTest, automation_selects_pico_hardware)
+{
+    attach();
+    begin_session();
+    const SIM_Sim* sim = oxr_get_sim();
+    PFN_xrSetInputDeviceActiveEXT set_active = nullptr;
+    ASSERT_EQ(gipa(instance, "xrSetInputDeviceActiveEXT", (PFN_xrVoidFunction*)&set_active), XR_SUCCESS);
+    EXPECT_EQ(set_active(session, path("/interaction_profiles/bytedance/pico4_controller"), hands[0], XR_TRUE), XR_SUCCESS);
+    EXPECT_EQ(sim_get_controller(sim), SIM_Controller::Pico4Ultra);
+    EXPECT_EQ(set_active(session, path("/interaction_profiles/oculus/touch_controller"), hands[0], XR_TRUE), XR_SUCCESS);
+    EXPECT_EQ(sim_get_controller(sim), SIM_Controller::OculusTouch);
+    EXPECT_EQ(set_active(session, path("/interaction_profiles/bytedance/pico_ultra_controller_bd"), hands[0], XR_TRUE), XR_SUCCESS);
+    EXPECT_EQ(sim_get_controller(sim), SIM_Controller::Pico4Ultra);
+    EXPECT_EQ(set_active(session, path("/interaction_profiles/oculus/touch_controller"), hands[0], XR_TRUE), XR_SUCCESS);
+    EXPECT_EQ(set_active(session, path("/interaction_profiles/bytedance/pico_neo3_controller"), hands[0], XR_TRUE), XR_SUCCESS);
+    EXPECT_EQ(sim_get_controller(sim), SIM_Controller::Pico4Ultra);
+    EXPECT_EQ(set_active(session, path("/interaction_profiles/oculus/touch_controller"), hands[0], XR_TRUE), XR_SUCCESS);
+    EXPECT_EQ(set_active(session, path("/interaction_profiles/bytedance/pico_g3_controller"), hands[0], XR_TRUE), XR_SUCCESS);
+    EXPECT_EQ(sim_get_controller(sim), SIM_Controller::Pico4Ultra);
+}
+
+namespace
+{
+struct OxrPicoPresetControllerTest : OxrPicoControllerTest
+{
+    void SetUp () override
+    {
+        os_set_env("PUPPETXR_DEVICE", "pico4ultra");
+        OxrPicoControllerTest::SetUp();
+    }
+
+    void TearDown () override
+    {
+        OxrPicoControllerTest::TearDown();
+        os_unset_env("PUPPETXR_DEVICE");
+    }
+};
+} // namespace
+
+// PICO's runtime puts a PICO 4 Ultra controller's aim 34 degrees below its grip, 1.6 mm left,
+// 3.9 cm down and 3.3 cm ahead of it, the same on both hands, as an app locating the aim pose in
+// the grip pose read it (PICO OS 5.15.4)
+TEST_F(OxrPicoPresetControllerTest, aim_is_34_degrees_below_the_grip)
+{
+    const XrAction                 aim        = make_action("aim", XR_ACTION_TYPE_POSE_INPUT);
+    const XrActionSuggestedBinding bindings[] = {
+        { grip, path("/user/hand/left/input/grip/pose") },
+        { grip, path("/user/hand/right/input/grip/pose") },
+        { aim,  path("/user/hand/left/input/aim/pose") },
+        { aim,  path("/user/hand/right/input/aim/pose") },
+    };
+    ASSERT_EQ(suggest("/interaction_profiles/bytedance/pico4_controller", bindings, ARRAY_SIZE(bindings)), XR_SUCCESS);
+    attach();
+    begin_session();
+    ASSERT_EQ(sim_get_controller(oxr_get_sim()), SIM_Controller::Pico4Ultra);
+    const XrFrameState state = frame();
+    ASSERT_EQ(sync(), XR_SUCCESS);
+    for (u32 side = 0; side < 2; side++)
+    {
+        XrSpace                 grip_space = XR_NULL_HANDLE;
+        XrSpace                 aim_space  = XR_NULL_HANDLE;
+        XrActionSpaceCreateInfo info       = { .type = XR_TYPE_ACTION_SPACE_CREATE_INFO, .action = grip, .subactionPath = hands[side], .poseInActionSpace = { { 0, 0, 0, 1 }, { 0, 0, 0 } } };
+        ASSERT_EQ(xr.xrCreateActionSpace(session, &info, &grip_space), XR_SUCCESS);
+        info.action = aim;
+        ASSERT_EQ(xr.xrCreateActionSpace(session, &info, &aim_space), XR_SUCCESS);
+        XrSpaceLocation location = { .type = XR_TYPE_SPACE_LOCATION };
+        ASSERT_EQ(xr.xrLocateSpace(aim_space, grip_space, state.predictedDisplayTime, &location), XR_SUCCESS);
+        EXPECT_TRUE(location.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) << side;
+        EXPECT_NEAR(location.pose.position.x, -0.001588f, 1e-5f) << side;
+        EXPECT_NEAR(location.pose.position.y, -0.039172f, 1e-5f) << side;
+        EXPECT_NEAR(location.pose.position.z, -0.032815f, 1e-5f) << side;
+        EXPECT_NEAR(location.pose.orientation.x, -0.292372f, 1e-5f) << side;
+        EXPECT_NEAR(location.pose.orientation.y, 0.0f, 1e-5f) << side;
+        EXPECT_NEAR(location.pose.orientation.z, 0.0f, 1e-5f) << side;
+        EXPECT_NEAR(location.pose.orientation.w, 0.956305f, 1e-5f) << side;
+        EXPECT_EQ(xr.xrDestroySpace(aim_space), XR_SUCCESS);
+        EXPECT_EQ(xr.xrDestroySpace(grip_space), XR_SUCCESS);
+    }
 }
 
 //
@@ -4365,6 +4673,72 @@ TEST_F(OxrDisplayTest, color_space_headset_id_dimming_and_tile_hints)
     EXPECT_EQ(xr.xrEndFrame(session, &end_info), XR_ERROR_VALIDATION_FAILURE);
     end_info.next = nullptr;
     EXPECT_EQ(xr.xrEndFrame(session, &end_info), XR_SUCCESS);
+}
+
+namespace
+{
+struct OxrPicoPresetTest : OxrDisplayTest
+{
+    void SetUp () override
+    {
+        os_set_env("PUPPETXR_DEVICE", "pico4ultra");
+        OxrDisplayTest::SetUp();
+    }
+
+    void TearDown () override
+    {
+        OxrDisplayTest::TearDown();
+        os_unset_env("PUPPETXR_DEVICE");
+    }
+};
+} // namespace
+
+// What an app on a PICO 4 Ultra Enterprise reads from PICO's runtime (PICO OS 5.15.4, runtime
+// 2.2.0), from the pico4ultra preset: the name, Monado's vendor id, 1920 x 1920 per eye, the
+// same angle of 0.907541 rad on every side of both views, and 72 and 90 Hz with 90 current
+TEST_F(OxrPicoPresetTest, an_app_sees_a_pico_4_ultra)
+{
+    XrSystemProperties props = { .type = XR_TYPE_SYSTEM_PROPERTIES };
+    ASSERT_EQ(xr.xrGetSystemProperties(instance, system, &props), XR_SUCCESS);
+    EXPECT_STREQ(props.systemName, "PICO 4 Ultra Enterprise HMD");
+    EXPECT_EQ(props.vendorId, 42u);
+
+    XrViewConfigurationView views[2] = { { .type = XR_TYPE_VIEW_CONFIGURATION_VIEW }, { .type = XR_TYPE_VIEW_CONFIGURATION_VIEW } };
+    u32                     count    = 0;
+    ASSERT_EQ(xr.xrEnumerateViewConfigurationViews(instance, system, XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, 2, &count, views), XR_SUCCESS);
+    for (const XrViewConfigurationView& view : views)
+    {
+        EXPECT_EQ(view.recommendedImageRectWidth, 1920u);
+        EXPECT_EQ(view.recommendedImageRectHeight, 1920u);
+    }
+
+    begin_session();
+    const XrFrameState     state  = frame();
+    const XrSpace          space  = reference_space(XR_REFERENCE_SPACE_TYPE_VIEW);
+    const XrViewLocateInfo locate = { .type = XR_TYPE_VIEW_LOCATE_INFO, .viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, .displayTime = state.predictedDisplayTime, .space = space };
+    XrViewState            located = { .type = XR_TYPE_VIEW_STATE };
+    XrView                 eyes[2] = { { .type = XR_TYPE_VIEW }, { .type = XR_TYPE_VIEW } };
+    ASSERT_EQ(xr.xrLocateViews(session, &locate, &located, 2, &count, eyes), XR_SUCCESS);
+    for (const XrView& eye : eyes)
+    {
+        EXPECT_NEAR(eye.fov.angleLeft, -0.907541f, 1e-6f);
+        EXPECT_NEAR(eye.fov.angleRight, 0.907541f, 1e-6f);
+        EXPECT_NEAR(eye.fov.angleUp, 0.907541f, 1e-6f);
+        EXPECT_NEAR(eye.fov.angleDown, -0.907541f, 1e-6f);
+    }
+
+    const PFN_xrEnumerateDisplayRefreshRatesFB enumerate = function<PFN_xrEnumerateDisplayRefreshRatesFB>("xrEnumerateDisplayRefreshRatesFB");
+    const PFN_xrGetDisplayRefreshRateFB        get       = function<PFN_xrGetDisplayRefreshRateFB>("xrGetDisplayRefreshRateFB");
+    ASSERT_TRUE(enumerate && get);
+    f32 rates[4] = {};
+    ASSERT_EQ(enumerate(session, 4, &count, rates), XR_SUCCESS);
+    ASSERT_EQ(count, 2u);
+    EXPECT_FLOAT_EQ(rates[0], 72.0f);
+    EXPECT_FLOAT_EQ(rates[1], 90.0f);
+    f32 rate = 0.0f;
+    ASSERT_EQ(get(session, &rate), XR_SUCCESS);
+    EXPECT_FLOAT_EQ(rate, 90.0f);
+    EXPECT_EQ(sim_get_controller(oxr_get_sim()), SIM_Controller::Pico4Ultra);
 }
 
 TEST_F(OxrTest, display_extensions_need_enabling)

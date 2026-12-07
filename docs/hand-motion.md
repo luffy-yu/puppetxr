@@ -122,7 +122,8 @@ forearm is cut `FOREARM` behind the wrist joint, as a Quest's hand ends there.
 
 A tracked hand's aim pose (`XR_FB_hand_tracking_aim`, the `aim` pose of the hand interaction
 profiles, the pinch pose's orientation) is `hands.aim` (`SIM_HandAim`, docs/config.md), a setting of
-the headset preset. A hand holding its controller always aims with `aim_offset`.
+the headset preset. A hand holding its controller always aims with `aim_offset`, the controller's
+aim in its grip, which the preset sets too (docs/config.md, Device presets).
 
 - `pivot` (every preset): the ray starts at `origin`, a point in the palm joint's frame, and runs
   from `pivot`, a point in the head's frame turned only about up, through it, mixed with

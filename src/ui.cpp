@@ -1792,7 +1792,7 @@ static void simulator_tab (const UI_Context* ui, SIM_Sim* sim, UI_Requests& requ
 
     if (ImGui::CollapsingHeader("Controllers", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        const char* controller_names[(u32)SIM_Controller::Count] = { "Oculus Touch", "KHR simple", "Meta Touch Pro", "Meta Touch Plus" };
+        const char* controller_names[(u32)SIM_Controller::Count] = { "Oculus Touch", "KHR simple", "Meta Touch Pro", "Meta Touch Plus", "PICO 4 Ultra" };
         i32         controller                                   = (i32)sim_get_controller(sim);
         ImGui::BeginDisabled(busy);
         if (combo("type", &controller, controller_names, (i32)SIM_Controller::Count))

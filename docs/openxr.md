@@ -289,7 +289,17 @@ STATIONARY (`XR_EXT_stationary_reference_space`, preview `XR_EXTX2_stationary_re
   and `meta/touch_controller_quest_2` (served by every Touch generation). They share the tables
   of their extension profile; the registry decides which paths each accepts (`trigger_curl/value`
   in 1.1, `trigger/curl_fb` in the extension). The Plus and Pro profiles need their extension, so an app without
-  it gets Touch on that hardware. `XR_FB_touch_controller_proximity` adds `trigger/proximity_fb`
+  it gets Touch on that hardware. The PICO 4 Ultra's controllers (`SIM_Controller::Pico4Ultra`) serve
+  `bytedance/pico_ultra_controller_bd` (with `XR_BD_ultra_controller_interaction`), then
+  `bytedance/pico4_controller`, `bytedance/pico_neo3_controller` (core 1.1, or
+  `XR_BD_controller_interaction` on 1.0), `khr/simple_controller` and `bytedance/pico_g3_controller`,
+  the order PICO OS 5.15.4 picks them in; it gives them no Touch profile. The PICO profiles share
+  `oxr_pico_components`, Touch's inputs without the thumb rest; `trigger/click` and `squeeze/click`
+  turn on past 0.71 of the values, where PICO's runtime turns them on (on the headset they follow
+  the values by about two frames). The right hand's `menu/click` of the Neo 3 and G3 profiles binds
+  nothing, as the simulated right controller has no menu button. PICO OS 5.15.4 offers only
+  `XR_BD_controller_interaction`, so its apps get `pico4_controller` on the headset.
+  `XR_FB_touch_controller_proximity` adds `trigger/proximity_fb`
   and `thumb_fb/proximity_fb` to Touch; the core 1.1 `trigger/proximity` and
   `thumb_resting_surfaces/proximity` read the same inputs. A hand tracked without its
   controller (`SIM_HandSource::Hand`) serves `ext/hand_interaction_ext` (with
@@ -469,11 +479,18 @@ The models are `data/devices/*.json`, made by `tools/blender/puppetxr_devices.py
 blender -b --factory-startup --disable-autoexec --python tools/blender/puppetxr_devices.py -- data/devices
 ```
 
+Blender versions tessellate the letters (Inter) differently: another version rewrites the letter parts
+and `glyphs.json`, so keep the committed ones where only other parts change.
+
 - `controller.json` (`sim_controller_model`): the right hand's, in grip space; the left mirrors it but
-  for the letters of its buttons. Parts name their node (`body`, `trigger`, `squeeze`, `thumbstick`,
-  `primary`, `secondary`, `menu`, `ring`) and, where not all have them, their controllers and hand:
-  `khr_simple` has a trigger and menu button, `oculus_touch` the tracking ring, `meta_touch_pro`
-  cameras. Under 6000 vertices a controller.
+  for parts of one hand. Parts name their node (`body`, `trigger`, `squeeze`, `thumbstick`,
+  `primary`, `secondary`, `menu`, `ring`), their controllers and, where only one has them, their hand;
+  nodes name their controllers too. The Touch generations share a shape: `khr_simple` has its
+  trigger and menu button, `oculus_touch` the tracking ring, `meta_touch_pro` cameras. `pico4_ultra`
+  has a shape of its own after PICO's product photos: a long flat face along the aim of
+  `sim_pico_aim`, 30 degrees off the handle, on a head that narrows to a round trigger; its `menu` is
+  the right hand's home button and the left hand's menu button, each where it sits. Under 6000
+  vertices a controller.
 - `keyboard.json` (`sim_keyboard_model`): the physical keyboard, 30 x 11.2 x 1.8 cm around its bounding
   box centre, +Y up, its front at +Z (spec: a keyboard's origin is that centre). It is what keyboard
   props show in passthrough (a colour per material and how much the face looks up), depth and raycasts.
